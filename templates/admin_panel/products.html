@@ -1,0 +1,454 @@
+{% extends 'admin_panel/base.html' %}
+
+{% block page_title %}Products Management{% endblock %}
+
+{% block content %}
+<!-- Header Actions -->
+<div class="mb-6 flex items-center justify-between">
+    <div class="flex items-center space-x-4">
+        <!-- Search -->
+        <form method="get" class="flex items-center space-x-2">
+            <input type="text" 
+                   name="search" 
+                   value="{{ search_query }}" 
+                   placeholder="Search products..." 
+                   class="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <select name="category" class="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="">All Categories</option>
+                {% for category in categories %}
+                <option value="{{ category.id }}" {% if category_filter == category.id|stringformat:"s" %}selected{% endif %}>
+                    {{ category.name }}
+                </option>
+                {% endfor %}
+            </select>
+            <select name="status" class="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="">All Status</option>
+                <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+                <option value="low_stock" {% if status_filter == 'low_stock' %}selected{% endif %}>Low Stock</option>
+            </select>
+            <button type="submit" class="px-4 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800">
+                Filter
+            </button>
+        </form>
+    </div>
+    
+    <div class="flex items-center space-x-3">
+        <button onclick="openQuickAddModal()" 
+                class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium">
+            + Quick Add Product
+        </button>
+        <button onclick="bulkDelete()" 
+                id="bulkDeleteBtn"
+                class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 font-medium hidden">
+            Delete Selected
+        </button>
+    </div>
+</div>
+
+<!-- Products Table -->
+<div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full">
+            <thead class="bg-slate-50 border-b border-slate-200">
+                <tr>
+                    <th class="px-6 py-3 text-left">
+                        <input type="checkbox" 
+                               id="selectAll" 
+                               onchange="toggleSelectAll(this)"
+                               class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Product</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">SKU</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Category</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Price</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Stock</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+                {% for product in products %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-6 py-4">
+                        <input type="checkbox" 
+                               class="product-checkbox w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500"
+                               value="{{ product.id }}">
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="font-medium text-slate-900 inline-edit" 
+                             data-field="name" 
+                             data-product-id="{{ product.id }}"
+                             onclick="startInlineEdit(this)">
+                            {{ product.name }}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-slate-600">{{ product.id }}</td>
+                    <td class="px-6 py-4 text-sm text-slate-600">{{ product.category.name }}</td>
+                    <td class="px-6 py-4">
+                        <span class="font-medium text-slate-900 inline-edit" 
+                              data-field="price" 
+                              data-product-id="{{ product.id }}"
+                              onclick="startInlineEdit(this)">
+                            ${{ product.price }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="font-medium text-slate-900 inline-edit" 
+                              data-field="stock" 
+                              data-product-id="{{ product.id }}"
+                              onclick="startInlineEdit(this)">
+                            {{ product.total_stock }}
+                        </span>
+                        {% if product.total_stock < 10 %}
+                        <span class="ml-2 px-2 py-1 bg-amber-100 text-amber-800 rounded text-xs font-medium">Low</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4">
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" 
+                                   class="sr-only peer"
+                                   {% if product.is_active %}checked{% endif %}
+                                   onchange="toggleProductStatus({{ product.id }}, this.checked)">
+                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                            <span class="ml-3 text-sm font-medium text-slate-700">
+                                {% if product.is_active %}
+                                <span class="badge-live px-2 py-1 rounded text-xs">Live</span>
+                                {% else %}
+                                <span class="badge-draft px-2 py-1 rounded text-xs">Draft</span>
+                                {% endif %}
+                            </span>
+                        </label>
+                    </td>
+                    <td class="px-6 py-4">
+                        <button onclick="confirmDelete({{ product.id }}, '{{ product.name }}')" 
+                                class="text-red-600 hover:text-red-800">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                            </svg>
+                        </button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="px-6 py-12 text-center text-slate-500">
+                        No products found
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Pagination -->
+    {% if products.has_other_pages %}
+    <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-between">
+        <div class="text-sm text-slate-600">
+            Showing {{ products.start_index }} to {{ products.end_index }} of {{ products.paginator.count }} products
+        </div>
+        <div class="flex space-x-2">
+            {% if products.has_previous %}
+            <a href="?page={{ products.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}" 
+               class="px-3 py-2 border border-slate-300 rounded-lg hover:bg-slate-50">Previous</a>
+            {% endif %}
+            {% if products.has_next %}
+            <a href="?page={{ products.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}" 
+               class="px-3 py-2 border border-slate-300 rounded-lg hover:bg-slate-50">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Quick Add Modal -->
+<div class="modal" id="quickAddModal">
+    <div class="mb-4">
+        <h3 class="text-xl font-bold text-slate-900 mb-2">Quick Add Product</h3>
+        <p class="text-sm text-slate-600">Add a new product quickly with essential fields</p>
+    </div>
+    
+    <form id="quickAddForm" onsubmit="submitQuickAdd(event)">
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Name *</label>
+                <input type="text" 
+                       name="name" 
+                       required
+                       class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Category *</label>
+                <select name="category_id" 
+                        required
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="">Select category</option>
+                    {% for category in categories %}
+                    <option value="{{ category.id }}">{{ category.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Price *</label>
+                    <input type="number" 
+                           name="price" 
+                           step="0.01" 
+                           min="0" 
+                           required
+                           class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Stock Level</label>
+                    <input type="number" 
+                           name="stock_level" 
+                           min="0" 
+                           value="0"
+                           class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+                <textarea name="description" 
+                          rows="3"
+                          class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            </div>
+            
+            <div>
+                <label class="flex items-center">
+                    <input type="checkbox" 
+                           name="is_published" 
+                           checked
+                           class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                    <span class="ml-2 text-sm text-slate-700">Publish immediately</span>
+                </label>
+            </div>
+        </div>
+        
+        <div class="mt-6 flex justify-end space-x-3">
+            <button type="button" 
+                    onclick="closeQuickAddModal()"
+                    class="px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-50">
+                Cancel
+            </button>
+            <button type="submit" 
+                    class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium">
+                Add Product
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+// Inline Editing
+function startInlineEdit(element) {
+    const field = element.dataset.field;
+    const productId = element.dataset.productId;
+    const currentValue = element.textContent.trim();
+    
+    // Remove $ sign for price
+    let value = currentValue.replace('$', '').trim();
+    
+    element.classList.add('editing');
+    element.innerHTML = `<input type="${field === 'price' || field === 'stock' ? 'number' : 'text'}" 
+                                 value="${value}" 
+                                 class="w-full px-2 py-1 border-2 border-emerald-500 rounded focus:outline-none"
+                                 onblur="saveInlineEdit(this, '${field}', ${productId})"
+                                 onkeypress="if(event.key==='Enter') this.blur()"
+                                 autofocus>`;
+    element.querySelector('input').focus();
+    element.querySelector('input').select();
+}
+
+function saveInlineEdit(input, field, productId) {
+    const value = input.value;
+    const element = input.parentElement;
+    
+    fetch(`/admin-panel/products/${productId}/update/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            field: field,
+            value: value
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            if (field === 'price') {
+                element.textContent = '$' + parseFloat(value).toFixed(2);
+            } else {
+                element.textContent = value;
+            }
+            element.classList.remove('editing');
+        } else {
+            alert('Error: ' + data.error);
+            location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred');
+        location.reload();
+    });
+}
+
+// Toggle Product Status
+function toggleProductStatus(productId, isActive) {
+    fetch(`/admin-panel/products/${productId}/update/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            field: 'is_active',
+            value: isActive
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (!data.success) {
+            alert('Error: ' + data.error);
+            location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        location.reload();
+    });
+}
+
+// Quick Add Modal
+function openQuickAddModal() {
+    document.getElementById('quickAddModal').classList.add('active');
+    document.getElementById('commandPaletteOverlay').classList.add('active');
+}
+
+function closeQuickAddModal() {
+    document.getElementById('quickAddModal').classList.remove('active');
+    document.getElementById('commandPaletteOverlay').classList.remove('active');
+    document.getElementById('quickAddForm').reset();
+}
+
+function submitQuickAdd(event) {
+    event.preventDefault();
+    const formData = new FormData(event.target);
+    const data = {
+        name: formData.get('name'),
+        category_id: formData.get('category_id'),
+        price: formData.get('price'),
+        stock_level: formData.get('stock_level') || 0,
+        description: formData.get('description') || '',
+        is_published: formData.get('is_published') === 'on'
+    };
+    
+    fetch('/admin-panel/products/quick-add/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            closeQuickAddModal();
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred');
+    });
+}
+
+// Bulk Delete
+function toggleSelectAll(checkbox) {
+    const checkboxes = document.querySelectorAll('.product-checkbox');
+    checkboxes.forEach(cb => cb.checked = checkbox.checked);
+    updateBulkDeleteButton();
+}
+
+function updateBulkDeleteButton() {
+    const checked = document.querySelectorAll('.product-checkbox:checked');
+    const btn = document.getElementById('bulkDeleteBtn');
+    if (checked.length > 0) {
+        btn.classList.remove('hidden');
+        btn.textContent = `Delete Selected (${checked.length})`;
+    } else {
+        btn.classList.add('hidden');
+    }
+}
+
+document.querySelectorAll('.product-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateBulkDeleteButton);
+});
+
+function bulkDelete() {
+    const checked = document.querySelectorAll('.product-checkbox:checked');
+    const productIds = Array.from(checked).map(cb => parseInt(cb.value));
+    
+    if (productIds.length === 0) return;
+    
+    if (!confirm(`Are you sure you want to delete ${productIds.length} product(s)? This action cannot be undone.`)) {
+        return;
+    }
+    
+    fetch('/admin-panel/products/bulk-delete/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({ product_ids: productIds })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred');
+    });
+}
+
+function confirmDelete(productId, productName) {
+    if (!confirm(`Are you sure you want to delete "${productName}"? This action cannot be undone.`)) {
+        return;
+    }
+    
+    bulkDelete(); // Reuse bulk delete with single ID
+}
+
+// CSRF Token helper
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+{% endblock %}
+

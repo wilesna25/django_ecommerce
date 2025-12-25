@@ -1,0 +1,18 @@
+<!-- Cart Summary Widget -->
+<div class="bg-white rounded-lg shadow p-4">
+    <h3 class="font-semibold mb-3">Cart Summary</h3>
+    <div class="space-y-2 text-sm">
+        <div class="flex justify-between">
+            <span>Items:</span>
+            <span class="font-semibold">{{ cart.get_item_count }}</span>
+        </div>
+        <div class="flex justify-between">
+            <span>Total:</span>
+            <span class="font-semibold">${{ cart.get_total_price|floatformat:2 }}</span>
+        </div>
+    </div>
+    <a href="{% url 'cart:view' %}" class="block mt-4 text-center px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+        View Cart
+    </a>
+</div>
+

@@ -1,0 +1,259 @@
+{% extends 'base.html' %}
+
+{% block title %}Checkout - NiceCommerce{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold mb-8">Checkout</h1>
+    
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Checkout Form -->
+        <div class="lg:col-span-2">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-bold mb-6">Shipping Information</h2>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label for="{{ form.full_name.id_for_label }}" class="block text-sm font-medium mb-1.5 text-gray-700">
+                                {{ form.full_name.label }} <span class="text-red-500">*</span>
+                            </label>
+                            {{ form.full_name }}
+                            {% if form.full_name.errors %}
+                                <p class="text-red-600 text-sm mt-1.5 flex items-center">
+                                    <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                                    </svg>
+                                    {{ form.full_name.errors.0 }}
+                                </p>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="{{ form.email.id_for_label }}" class="block text-sm font-medium mb-1.5 text-gray-700">
+                                    {{ form.email.label }} <span class="text-red-500">*</span>
+                                </label>
+                                {{ form.email }}
+                                {% if form.email.errors %}
+                                    <p class="text-red-600 text-sm mt-1.5 flex items-center">
+                                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                                        </svg>
+                                        {{ form.email.errors.0 }}
+                                    </p>
+                                {% endif %}
+                            </div>
+                            
+                            <div>
+                                <label for="{{ form.phone.id_for_label }}" class="block text-sm font-medium mb-1.5 text-gray-700">
+                                    {{ form.phone.label }}
+                                </label>
+                                {{ form.phone }}
+                                {% if form.phone.errors %}
+                                    <p class="text-red-600 text-sm mt-1.5 flex items-center">
+                                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                                        </svg>
+                                        {{ form.phone.errors.0 }}
+                                    </p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label for="{{ form.street.id_for_label }}" class="block text-sm font-medium mb-1">
+                                {{ form.street.label }}
+                            </label>
+                            {{ form.street }}
+                            {% if form.street.errors %}
+                                <p class="text-red-600 text-sm mt-1">{{ form.street.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="{{ form.city.id_for_label }}" class="block text-sm font-medium mb-1">
+                                    {{ form.city.label }}
+                                </label>
+                                {{ form.city }}
+                                {% if form.city.errors %}
+                                    <p class="text-red-600 text-sm mt-1">{{ form.city.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+                            
+                            <div>
+                                <label for="{{ form.zip_code.id_for_label }}" class="block text-sm font-medium mb-1">
+                                    {{ form.zip_code.label }}
+                                </label>
+                                {{ form.zip_code }}
+                                {% if form.zip_code.errors %}
+                                    <p class="text-red-600 text-sm mt-1">{{ form.zip_code.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="{{ form.state.id_for_label }}" class="block text-sm font-medium mb-1">
+                                    {{ form.state.label }}
+                                </label>
+                                {{ form.state }}
+                                {% if form.state.errors %}
+                                    <p class="text-red-600 text-sm mt-1">{{ form.state.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+                            
+                            <div>
+                                <label for="{{ form.country.id_for_label }}" class="block text-sm font-medium mb-1">
+                                    {{ form.country.label }}
+                                </label>
+                                {{ form.country }}
+                                {% if form.country.errors %}
+                                    <p class="text-red-600 text-sm mt-1">{{ form.country.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label for="{{ form.notes.id_for_label }}" class="block text-sm font-medium mb-1">
+                                {{ form.notes.label }}
+                            </label>
+                            {{ form.notes }}
+                            {% if form.notes.errors %}
+                                <p class="text-red-600 text-sm mt-1">{{ form.notes.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="mt-8 pt-6 border-t border-gray-200">
+                        <button type="submit" class="btn btn-primary w-full py-3 text-base">
+                            Place Order
+                        </button>
+                        <p class="mt-3 text-xs text-gray-500 text-center">
+                            By placing your order, you agree to our terms and conditions
+                        </p>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Order Summary -->
+        <div class="lg:col-span-1">
+            <div class="bg-white rounded-lg shadow-md p-6 sticky top-4">
+                <h2 class="text-xl font-bold mb-4">Order Summary</h2>
+                
+                <!-- Order Items -->
+                <div class="space-y-4 mb-6">
+                    {% for item in cart_items %}
+                        <div class="flex gap-3">
+                            {% if item.product.images %}
+                                <img src="{{ item.product.images.0 }}" alt="{{ item.product.name }}" 
+                                     class="w-16 h-16 object-cover rounded">
+                            {% else %}
+                                <div class="w-16 h-16 bg-gray-200 rounded"></div>
+                            {% endif %}
+                            <div class="flex-1">
+                                <p class="font-medium text-sm">{{ item.product.name }}</p>
+                                <p class="text-gray-600 text-xs">Size: {{ item.size }} x {{ item.quantity }}</p>
+                                <p class="font-semibold text-sm">${{ item.subtotal|floatformat:2 }}</p>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                
+                <!-- Totals -->
+                <div class="border-t pt-4 space-y-2">
+                    <div class="flex justify-between text-sm">
+                        <span>Subtotal</span>
+                        <span>${{ subtotal|floatformat:2 }}</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span>Shipping</span>
+                        <span class="text-green-600">Free</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span>Tax</span>
+                        <span>${{ tax|floatformat:2 }}</span>
+                    </div>
+                    <div class="flex justify-between font-bold text-lg border-t pt-2 mt-2">
+                        <span>Total</span>
+                        <span>${{ total|floatformat:2 }}</span>
+                    </div>
+                </div>
+                
+                <a href="{% url 'cart:view' %}" class="block mt-6 text-center text-blue-600 hover:underline text-sm">
+                    ← Back to Cart
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Form validation and submission handling
+document.addEventListener('DOMContentLoaded', function() {
+    const checkoutForm = document.querySelector('form[method="post"]');
+    const submitBtn = checkoutForm?.querySelector('button[type="submit"]');
+    
+    if (checkoutForm && submitBtn) {
+        checkoutForm.addEventListener('submit', function(e) {
+            // Basic validation
+            const requiredFields = checkoutForm.querySelectorAll('[required]');
+            let isValid = true;
+            
+            requiredFields.forEach(field => {
+                if (!field.value.trim()) {
+                    isValid = false;
+                    field.classList.add('border-red-500');
+                } else {
+                    field.classList.remove('border-red-500');
+                }
+            });
+            
+            if (isValid) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `
+                    <span class="flex items-center justify-center">
+                        <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Processing...
+                    </span>
+                `;
+            } else {
+                e.preventDefault();
+                // Scroll to first error
+                const firstError = checkoutForm.querySelector('.border-red-500');
+                if (firstError) {
+                    firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstError.focus();
+                }
+            }
+        });
+        
+        // Real-time validation
+        const inputs = checkoutForm.querySelectorAll('input, textarea, select');
+        inputs.forEach(input => {
+            input.addEventListener('blur', function() {
+                if (this.hasAttribute('required') && !this.value.trim()) {
+                    this.classList.add('border-red-500');
+                } else {
+                    this.classList.remove('border-red-500');
+                }
+            });
+            
+            input.addEventListener('input', function() {
+                if (this.classList.contains('border-red-500') && this.value.trim()) {
+                    this.classList.remove('border-red-500');
+                }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
+

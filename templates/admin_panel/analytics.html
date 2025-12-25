@@ -1,0 +1,161 @@
+{% extends 'admin_panel/base.html' %}
+
+{% block page_title %}Analytics & Reports{% endblock %}
+
+{% block content %}
+<!-- Key Metrics -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <p class="text-sm text-slate-600 mb-2">Conversion Rate</p>
+        <p class="text-3xl font-bold text-slate-900">{{ conversion_rate|floatformat:1 }}%</p>
+        <p class="text-xs text-slate-500 mt-2">{{ completed_orders }} of {{ total_orders }} orders completed</p>
+    </div>
+    
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <p class="text-sm text-slate-600 mb-2">Average Order Value</p>
+        <p class="text-3xl font-bold text-slate-900">${{ avg_order_value|floatformat:2 }}</p>
+        <p class="text-xs text-slate-500 mt-2">Per completed order</p>
+    </div>
+    
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <p class="text-sm text-slate-600 mb-2">Total Orders</p>
+        <p class="text-3xl font-bold text-slate-900">{{ total_orders }}</p>
+        <p class="text-xs text-slate-500 mt-2">{{ completed_orders }} completed</p>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <!-- Daily Revenue Chart -->
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <h3 class="text-lg font-semibold text-slate-900 mb-4">Daily Revenue (Last 30 Days)</h3>
+        <canvas id="dailyRevenueChart" height="100"></canvas>
+    </div>
+    
+    <!-- Monthly Revenue Chart -->
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <h3 class="text-lg font-semibold text-slate-900 mb-4">Monthly Revenue (Last 12 Months)</h3>
+        <canvas id="monthlyRevenueChart" height="100"></canvas>
+    </div>
+</div>
+
+<!-- Top Products -->
+<div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+    <h3 class="text-lg font-semibold text-slate-900 mb-4">Top Products by Revenue</h3>
+    <div class="overflow-x-auto">
+        <table class="w-full">
+            <thead class="bg-slate-50 border-b border-slate-200">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Product</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Category</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Units Sold</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Revenue</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+                {% for product in top_products %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-6 py-4">
+                        <div class="font-medium text-slate-900">{{ product.name }}</div>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-slate-600">{{ product.category.name }}</td>
+                    <td class="px-6 py-4 text-sm text-slate-600">-</td>
+                    <td class="px-6 py-4">
+                        <div class="font-semibold text-slate-900">-</div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="px-6 py-12 text-center text-slate-500">
+                        No sales data available
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+// Daily Revenue Chart
+const dailyCtx = document.getElementById('dailyRevenueChart').getContext('2d');
+const dailyData = JSON.parse('{{ daily_revenue|escapejs }}');
+
+new Chart(dailyCtx, {
+    type: 'line',
+    data: {
+        labels: dailyData.map(item => {
+            const date = new Date(item.date);
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }),
+        datasets: [{
+            label: 'Revenue',
+            data: dailyData.map(item => parseFloat(item.revenue || 0)),
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            tension: 0.4,
+            fill: true
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return '$' + value.toFixed(2);
+                    }
+                }
+            }
+        }
+    }
+});
+
+// Monthly Revenue Chart
+const monthlyCtx = document.getElementById('monthlyRevenueChart').getContext('2d');
+const monthlyData = JSON.parse('{{ monthly_revenue|escapejs }}');
+
+new Chart(monthlyCtx, {
+    type: 'bar',
+    data: {
+        labels: monthlyData.map(item => {
+            const date = new Date(item.month);
+            return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        }),
+        datasets: [{
+            label: 'Revenue',
+            data: monthlyData.map(item => parseFloat(item.revenue || 0)),
+            backgroundColor: '#10b981',
+            borderRadius: 4
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return '$' + value.toFixed(2);
+                    }
+                }
+            }
+        }
+    }
+});
+</script>
+{% endblock %}
+

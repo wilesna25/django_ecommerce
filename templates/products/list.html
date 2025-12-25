@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block title %}Products - NiceCommerce{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row gap-8">
+        <!-- Sidebar Filters -->
+        <aside class="w-full md:w-64">
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-bold mb-4">Filters</h2>
+                
+                <!-- Categories -->
+                <div class="mb-6">
+                    <h3 class="font-semibold mb-2">Category</h3>
+                    <ul class="space-y-2">
+                        <li>
+                            <a href="{{ all_categories_url }}" 
+                               class="text-gray-700 hover:text-blue-600 {% if not selected_category %}font-semibold{% endif %}">
+                                All Categories
+                            </a>
+                        </li>
+                        {% for cat in category_list %}
+                            <li>
+                                <a href="{{ cat.url }}" 
+                                   class="text-gray-700 hover:text-blue-600 {% if selected_category == cat.slug %}font-semibold{% endif %}">
+                                    {{ cat.name }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                
+                <!-- Drops -->
+                <div class="mb-6">
+                    <h3 class="font-semibold mb-2">Special</h3>
+                    <a href="{{ drops_url }}" 
+                       class="text-gray-700 hover:text-blue-600 {% if is_drop %}font-semibold{% endif %}">
+                        {% if is_drop %}✓ Drops Only (click to clear){% else %}Drops Only{% endif %}
+                    </a>
+                </div>
+                
+                <!-- Sort -->
+                <div>
+                    <h3 class="font-semibold mb-2">Sort By</h3>
+                    <form method="get" class="space-y-2">
+                        {% if selected_category %}
+                            <input type="hidden" name="category" value="{{ selected_category }}">
+                        {% endif %}
+                        {% if search_query %}
+                            <input type="hidden" name="search" value="{{ search_query }}">
+                        {% endif %}
+                        {% if is_drop %}
+                            <input type="hidden" name="is_drop" value="true">
+                        {% endif %}
+                        <select name="ordering" onchange="this.form.submit()" class="w-full p-2 border rounded">
+                            <option value="-created_at" {% if current_ordering == '-created_at' %}selected{% endif %}>Newest</option>
+                            <option value="name" {% if current_ordering == 'name' %}selected{% endif %}>Name A-Z</option>
+                            <option value="-name" {% if current_ordering == '-name' %}selected{% endif %}>Name Z-A</option>
+                            <option value="price" {% if current_ordering == 'price' %}selected{% endif %}>Price: Low to High</option>
+                            <option value="-price" {% if current_ordering == '-price' %}selected{% endif %}>Price: High to Low</option>
+                        </select>
+                    </form>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Products Grid -->
+        <div class="flex-1">
+            {% if search_query %}
+                <h1 class="text-2xl font-bold mb-6">
+                    Search Results for "{{ search_query }}"
+                </h1>
+            {% elif selected_category %}
+                <h1 class="text-2xl font-bold mb-6">
+                    {% for cat in categories %}{% if cat.slug == selected_category %}{{ cat.name }}{% endif %}{% endfor %}
+                </h1>
+            {% elif is_drop %}
+                <h1 class="text-2xl font-bold mb-6">Drops</h1>
+            {% else %}
+                <h1 class="text-2xl font-bold mb-6">All Products</h1>
+            {% endif %}
+            
+            {% if products %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {% for product in products %}
+                        {% include 'includes/product_card.html' with product=product %}
+                    {% endfor %}
+                </div>
+                
+                <!-- Pagination -->
+                {% if is_paginated %}
+                    <div class="mt-8 flex justify-center">
+                        <nav class="flex space-x-2">
+                            {% if page_obj.has_previous %}
+                                {% if pagination_query %}
+                                    <a href="?{{ pagination_query }}&page={{ page_obj.previous_page_number }}" 
+                                       class="px-4 py-2 border rounded hover:bg-gray-100">
+                                        Previous
+                                    </a>
+                                {% else %}
+                                    <a href="?page={{ page_obj.previous_page_number }}" 
+                                       class="px-4 py-2 border rounded hover:bg-gray-100">
+                                        Previous
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+                            
+                            <span class="px-4 py-2">
+                                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                            </span>
+                            
+                            {% if page_obj.has_next %}
+                                {% if pagination_query %}
+                                    <a href="?{{ pagination_query }}&page={{ page_obj.next_page_number }}" 
+                                       class="px-4 py-2 border rounded hover:bg-gray-100">
+                                        Next
+                                    </a>
+                                {% else %}
+                                    <a href="?page={{ page_obj.next_page_number }}" 
+                                       class="px-4 py-2 border rounded hover:bg-gray-100">
+                                        Next
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+                        </nav>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="text-center py-16">
+                    <div class="inline-block p-6 bg-gray-100 rounded-full mb-6">
+                        <svg class="w-20 h-20 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <h2 class="text-2xl font-bold mb-2 text-gray-900">No products found</h2>
+                    <p class="text-gray-600 mb-6">{% if search_query %}Try adjusting your search terms{% else %}Check back later for new products{% endif %}</p>
+                    {% if search_query %}
+                        <a href="{% url 'products:list' %}" class="btn btn-primary inline-block px-6 py-3">
+                            View all products
+                        </a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

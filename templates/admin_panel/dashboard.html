@@ -1,0 +1,188 @@
+{% extends 'admin_panel/base.html' %}
+
+{% block page_title %}Dashboard Overview{% endblock %}
+
+{% block content %}
+<!-- Metrics Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <!-- Total Revenue -->
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-sm text-slate-600 mb-1">Total Revenue</p>
+                <p class="text-3xl font-bold text-slate-900">${{ total_revenue|floatformat:2 }}</p>
+            </div>
+            <div class="w-12 h-12 bg-emerald-100 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+        </div>
+        <div class="mt-4 flex items-center text-sm">
+            <span class="text-emerald-600 font-medium">+{{ revenue_week|floatformat:2 }} this week</span>
+        </div>
+    </div>
+    
+    <!-- Total Orders -->
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-sm text-slate-600 mb-1">Total Orders</p>
+                <p class="text-3xl font-bold text-slate-900">{{ total_orders }}</p>
+            </div>
+            <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
+                </svg>
+            </div>
+        </div>
+        <div class="mt-4 flex items-center text-sm">
+            <span class="text-slate-600">{{ pending_orders }} pending</span>
+        </div>
+    </div>
+    
+    <!-- Products -->
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-sm text-slate-600 mb-1">Products</p>
+                <p class="text-3xl font-bold text-slate-900">{{ total_products }}</p>
+            </div>
+            <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                </svg>
+            </div>
+        </div>
+        <div class="mt-4 flex items-center text-sm">
+            <span class="text-slate-600">{{ active_products }} active</span>
+            {% if low_stock_count > 0 %}
+            <span class="ml-2 px-2 py-1 bg-amber-100 text-amber-800 rounded text-xs font-medium">{{ low_stock_count }} low stock</span>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Customers -->
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-sm text-slate-600 mb-1">Customers</p>
+                <p class="text-3xl font-bold text-slate-900">{{ total_customers }}</p>
+            </div>
+            <div class="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-pink-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                </svg>
+            </div>
+        </div>
+        <div class="mt-4 flex items-center text-sm">
+            <span class="text-emerald-600 font-medium">+{{ new_customers_week }} this week</span>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <!-- Sales Trend -->
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <h3 class="text-lg font-semibold text-slate-900 mb-4">Sales Trend (Last 7 Days)</h3>
+        <canvas id="salesChart" height="100"></canvas>
+    </div>
+    
+    <!-- Top Products -->
+    <div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+        <h3 class="text-lg font-semibold text-slate-900 mb-4">Top Products</h3>
+        <div class="space-y-4">
+            {% for product in top_products %}
+            <div class="flex items-center justify-between">
+                <div class="flex-1">
+                    <p class="font-medium text-slate-900">{{ product.name }}</p>
+                    <p class="text-sm text-slate-500">{{ product.category.name }}</p>
+                </div>
+                <div class="text-right">
+                    <p class="font-semibold text-slate-900">${{ product.total_revenue|default:0|floatformat:2 }}</p>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-slate-500 text-center py-4">No sales data yet</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+<div class="bg-white rounded-lg shadow-sm p-6 border border-slate-200">
+    <h3 class="text-lg font-semibold text-slate-900 mb-4">Recent Activity</h3>
+    <div class="space-y-4">
+        {% for activity in recent_activities %}
+        <div class="flex items-start space-x-4 pb-4 border-b border-slate-100 last:border-0">
+            <div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="font-medium text-slate-900">{{ activity.title }}</p>
+                <p class="text-sm text-slate-500">{{ activity.description }}</p>
+                <p class="text-xs text-slate-400 mt-1">
+                    {% if activity.user %}{{ activity.user.email }} • {% endif %}{{ activity.created_at|timesince }} ago
+                </p>
+            </div>
+            <span class="px-2 py-1 text-xs font-medium rounded
+                {% if activity.severity == 'success' %}bg-emerald-100 text-emerald-800
+                {% elif activity.severity == 'warning' %}bg-amber-100 text-amber-800
+                {% elif activity.severity == 'error' %}bg-red-100 text-red-800
+                {% else %}bg-blue-100 text-blue-800{% endif %}">
+                {{ activity.get_severity_display }}
+            </span>
+        </div>
+        {% empty %}
+        <p class="text-slate-500 text-center py-4">No recent activity</p>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+// Sales Trend Chart
+const salesCtx = document.getElementById('salesChart').getContext('2d');
+const salesData = JSON.parse('{{ sales_trend|escapejs }}');
+
+new Chart(salesCtx, {
+    type: 'line',
+    data: {
+        labels: salesData.map(item => {
+            const date = new Date(item.date);
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }),
+        datasets: [{
+            label: 'Revenue',
+            data: salesData.map(item => parseFloat(item.revenue || 0)),
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            tension: 0.4,
+            fill: true
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return '$' + value.toFixed(2);
+                    }
+                }
+            }
+        }
+    }
+});
+</script>
+{% endblock %}
+
