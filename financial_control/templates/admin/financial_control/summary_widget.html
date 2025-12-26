@@ -1,0 +1,31 @@
+{% load financial_tags %}
+<div class="financial-summary-widget" style="background: #f8f9fa; padding: 15px; margin-bottom: 20px; border-radius: 5px; border: 1px solid #dee2e6;">
+    <h3 style="margin-top: 0;">Financial Summary</h3>
+    {% if period %}
+    <p><strong>Period:</strong> {{ period }}</p>
+    {% endif %}
+    {% if department %}
+    <p><strong>Department:</strong> {{ department }}</p>
+    {% endif %}
+    
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 15px;">
+        <div>
+            <h4>Expenditures</h4>
+            <ul style="list-style: none; padding: 0;">
+                <li><strong>Total:</strong> ${{ expenditure_stats.total|floatformat:2 }}</li>
+                <li><strong>Count:</strong> {{ expenditure_stats.count }}</li>
+                <li><strong>Approved:</strong> {{ expenditure_stats.approved }}</li>
+                <li><strong>Pending:</strong> {{ expenditure_stats.pending }}</li>
+            </ul>
+        </div>
+        <div>
+            <h4>Investments</h4>
+            <ul style="list-style: none; padding: 0;">
+                <li><strong>Total:</strong> ${{ investment_stats.total|floatformat:2 }}</li>
+                <li><strong>Count:</strong> {{ investment_stats.count }}</li>
+                <li><strong>Approved:</strong> {{ investment_stats.approved }}</li>
+            </ul>
+        </div>
+    </div>
+</div>
+

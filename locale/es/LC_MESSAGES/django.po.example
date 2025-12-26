@@ -1,0 +1,95 @@
+# Django translation file for Spanish (es)
+# This is an example file showing the structure
+# After running makemessages, edit the generated django.po file
+
+# Example translations:
+msgid "Shop"
+msgstr "Tienda"
+
+msgid "Login"
+msgstr "Iniciar sesión"
+
+msgid "Sign Up"
+msgstr "Registrarse"
+
+msgid "Profile"
+msgstr "Perfil"
+
+msgid "Orders"
+msgstr "Pedidos"
+
+msgid "Admin Panel"
+msgstr "Panel de Administración"
+
+msgid "Logout"
+msgstr "Cerrar sesión"
+
+msgid "Products"
+msgstr "Productos"
+
+msgid "Description"
+msgstr "Descripción"
+
+msgid "Material"
+msgstr "Material"
+
+msgid "Select Size"
+msgstr "Seleccionar Talla"
+
+msgid "Size Guide"
+msgstr "Guía de Tallas"
+
+msgid "Add to Cart"
+msgstr "Añadir al Carrito"
+
+msgid "In Stock"
+msgstr "En Stock"
+
+msgid "Out of Stock"
+msgstr "Sin Stock"
+
+msgid "Low Stock"
+msgstr "Poco Stock"
+
+msgid "You May Also Like"
+msgstr "También Te Puede Gustar"
+
+msgid "Size"
+msgstr "Talla"
+
+msgid "Measurements"
+msgstr "Medidas"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Change language"
+msgstr "Cambiar idioma"
+
+msgid "Please select a size"
+msgstr "Por favor seleccione una talla"
+
+msgid "Limited stock available. Some sizes may be out of stock."
+msgstr "Stock limitado disponible. Algunas tallas pueden estar agotadas."
+
+msgid "Limited stock remaining. Order soon!"
+msgstr "Queda poco stock. ¡Ordene pronto!"
+
+msgid "Product currently unavailable"
+msgstr "Producto actualmente no disponible"
+
+msgid "Click to zoom"
+msgstr "Clic para ampliar"
+
+msgid "No Image Available"
+msgstr "No hay imagen disponible"
+
+msgid "DROP"
+msgstr "LANZAMIENTO"
+
+msgid "Search products..."
+msgstr "Buscar productos..."
+
+msgid "User menu"
+msgstr "Menú de usuario"
+

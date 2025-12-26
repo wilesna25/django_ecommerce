@@ -117,7 +117,10 @@ class Product(TimeStampedModel):
         """Decrease stock for a size."""
         current_stock = self.get_stock_for_size(size)
         if current_stock >= quantity:
-            self.sizes[size] = current_stock - quantity
+            # Create a new dictionary to ensure Django detects the change in JSONField
+            new_sizes = dict(self.sizes)
+            new_sizes[size] = current_stock - quantity
+            self.sizes = new_sizes
             self.save(update_fields=['sizes', 'updated_at'])
             return True
         return False
@@ -125,7 +128,10 @@ class Product(TimeStampedModel):
     def increase_stock(self, size, quantity=1):
         """Increase stock for a size."""
         current_stock = self.get_stock_for_size(size)
-        self.sizes[size] = current_stock + quantity
+        # Create a new dictionary to ensure Django detects the change in JSONField
+        new_sizes = dict(self.sizes)
+        new_sizes[size] = current_stock + quantity
+        self.sizes = new_sizes
         self.save(update_fields=['sizes', 'updated_at'])
 
 

@@ -167,7 +167,7 @@
         <p class="text-sm text-slate-600">Add a new product quickly with essential fields</p>
     </div>
     
-    <form id="quickAddForm" onsubmit="submitQuickAdd(event)">
+    <form id="quickAddForm" onsubmit="submitQuickAdd(event)" enctype="multipart/form-data">
         <div class="space-y-4">
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Name *</label>
@@ -218,6 +218,29 @@
             </div>
             
             <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Product Image</label>
+                <div class="mt-1">
+                    <input type="file" 
+                           name="image" 
+                           id="productImageInput"
+                           accept="image/*"
+                           class="block w-full text-sm text-slate-500
+                                  file:mr-4 file:py-2 file:px-4
+                                  file:rounded-lg file:border-0
+                                  file:text-sm file:font-semibold
+                                  file:bg-emerald-50 file:text-emerald-700
+                                  hover:file:bg-emerald-100
+                                  file:cursor-pointer
+                                  border border-slate-300 rounded-lg">
+                    <p class="mt-1 text-xs text-slate-500">Upload a product image (JPG, PNG, WebP). Max size: 10MB</p>
+                </div>
+                <div id="imagePreview" class="mt-2 hidden">
+                    <img id="previewImg" src="" alt="Preview" class="max-w-xs rounded-lg border border-slate-300">
+                    <button type="button" onclick="removeImagePreview()" class="mt-2 text-sm text-red-600 hover:text-red-800">Remove image</button>
+                </div>
+            </div>
+            
+            <div>
                 <label class="flex items-center">
                     <input type="checkbox" 
                            name="is_published" 
@@ -243,6 +266,9 @@
 </div>
 
 <script>
+// Get CSRF token from Django template context (more reliable than cookie)
+const csrftoken = '{{ csrf_token }}';
+
 // Inline Editing
 function startInlineEdit(element) {
     const field = element.dataset.field;
@@ -271,7 +297,7 @@ function saveInlineEdit(input, field, productId) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken')
+            'X-CSRFToken': csrftoken
         },
         body: JSON.stringify({
             field: field,
@@ -305,7 +331,7 @@ function toggleProductStatus(productId, isActive) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken')
+            'X-CSRFToken': csrftoken
         },
         body: JSON.stringify({
             field: 'is_active',
@@ -335,27 +361,64 @@ function closeQuickAddModal() {
     document.getElementById('quickAddModal').classList.remove('active');
     document.getElementById('commandPaletteOverlay').classList.remove('active');
     document.getElementById('quickAddForm').reset();
+    removeImagePreview();
+}
+
+// Image preview functionality
+document.getElementById('productImageInput')?.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (file) {
+        // Validate file size (10MB max)
+        if (file.size > 10 * 1024 * 1024) {
+            alert('Image size must be less than 10MB');
+            e.target.value = '';
+            return;
+        }
+        
+        // Validate file type
+        if (!file.type.startsWith('image/')) {
+            alert('Please select a valid image file');
+            e.target.value = '';
+            return;
+        }
+        
+        // Show preview
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const preview = document.getElementById('imagePreview');
+            const previewImg = document.getElementById('previewImg');
+            previewImg.src = e.target.result;
+            preview.classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+    }
+});
+
+function removeImagePreview() {
+    const preview = document.getElementById('imagePreview');
+    const input = document.getElementById('productImageInput');
+    if (preview) preview.classList.add('hidden');
+    if (input) input.value = '';
 }
 
 function submitQuickAdd(event) {
     event.preventDefault();
-    const formData = new FormData(event.target);
-    const data = {
-        name: formData.get('name'),
-        category_id: formData.get('category_id'),
-        price: formData.get('price'),
-        stock_level: formData.get('stock_level') || 0,
-        description: formData.get('description') || '',
-        is_published: formData.get('is_published') === 'on'
-    };
+    const form = event.target;
+    const formData = new FormData(form);
+    
+    // Show loading state
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Adding...';
     
     fetch('/admin-panel/products/quick-add/', {
         method: 'POST',
         headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken')
+            'X-CSRFToken': csrftoken
+            // Don't set Content-Type header - browser will set it with boundary for multipart/form-data
         },
-        body: JSON.stringify(data)
+        body: formData
     })
     .then(response => response.json())
     .then(data => {
@@ -363,12 +426,16 @@ function submitQuickAdd(event) {
             closeQuickAddModal();
             location.reload();
         } else {
-            alert('Error: ' + data.error);
+            alert('Error: ' + (data.error || 'Unknown error occurred'));
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalText;
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('An error occurred');
+        alert('An error occurred while adding the product');
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
     });
 }
 
@@ -408,7 +475,7 @@ function bulkDelete() {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken')
+            'X-CSRFToken': csrftoken
         },
         body: JSON.stringify({ product_ids: productIds })
     })
@@ -432,22 +499,6 @@ function confirmDelete(productId, productName) {
     }
     
     bulkDelete(); // Reuse bulk delete with single ID
-}
-
-// CSRF Token helper
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
 }
 </script>
 {% endblock %}

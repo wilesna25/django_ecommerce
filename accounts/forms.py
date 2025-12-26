@@ -5,6 +5,7 @@ Forms for user authentication and account management.
 from django import forms
 from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 from .models import User
 
 
@@ -14,17 +15,17 @@ class SignUpForm(forms.ModelForm):
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={
             'class': 'form-control',
-            'placeholder': 'Password (min 8 characters)'
+            'placeholder': _('Password (min 8 characters)')
         }),
         min_length=8,
-        help_text="Password must be at least 8 characters long."
+        help_text=_("Password must be at least 8 characters long.")
     )
     password_confirm = forms.CharField(
         widget=forms.PasswordInput(attrs={
             'class': 'form-control',
-            'placeholder': 'Confirm Password'
+            'placeholder': _('Confirm Password')
         }),
-        label='Confirm Password'
+        label=_('Confirm Password')
     )
     
     class Meta:
@@ -33,11 +34,11 @@ class SignUpForm(forms.ModelForm):
         widgets = {
             'email': forms.EmailInput(attrs={
                 'class': 'form-control',
-                'placeholder': 'your.email@example.com'
+                'placeholder': _('your.email@example.com')
             }),
             'display_name': forms.TextInput(attrs={
                 'class': 'form-control',
-                'placeholder': 'Your Name'
+                'placeholder': _('Your Name')
             }),
         }
     
@@ -45,7 +46,7 @@ class SignUpForm(forms.ModelForm):
         """Validate email is unique."""
         email = self.cleaned_data.get('email')
         if User.objects.filter(email=email).exists():
-            raise ValidationError("A user with this email already exists.")
+            raise ValidationError(_("A user with this email already exists."))
         return email
     
     def clean_password_confirm(self):
@@ -53,7 +54,7 @@ class SignUpForm(forms.ModelForm):
         password = self.cleaned_data.get('password')
         password_confirm = self.cleaned_data.get('password_confirm')
         if password and password_confirm and password != password_confirm:
-            raise ValidationError("Passwords do not match.")
+            raise ValidationError(_("Passwords do not match."))
         return password_confirm
     
     def save(self, commit=True):
@@ -69,16 +70,18 @@ class LoginForm(forms.Form):
     """Form for user login."""
     
     email = forms.EmailField(
+        label=_('Email address'),
         widget=forms.EmailInput(attrs={
             'class': 'form-control',
-            'placeholder': 'your.email@example.com',
+            'placeholder': _('your.email@example.com'),
             'autofocus': True
         })
     )
     password = forms.CharField(
+        label=_('Password'),
         widget=forms.PasswordInput(attrs={
             'class': 'form-control',
-            'placeholder': 'Password'
+            'placeholder': _('Password')
         })
     )
     remember_me = forms.BooleanField(
@@ -86,7 +89,7 @@ class LoginForm(forms.Form):
         widget=forms.CheckboxInput(attrs={
             'class': 'form-check-input'
         }),
-        label='Remember me'
+        label=_('Remember me')
     )
 
 

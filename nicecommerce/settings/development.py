@@ -21,12 +21,26 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 # Development-specific logging
 LOGGING['loggers']['nicecommerce']['level'] = 'DEBUG'
 
-# Disable cache in development (use dummy cache)
+# Development cache configuration
+# Using LocMemCache for development (faster than DummyCache, allows testing cache functionality)
+# Switch to DummyCache if you want to disable caching completely during development
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.dummy.DummyCache',
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'nicecommerce-dev-cache',
+        'KEY_PREFIX': 'nicecommerce-dev',
+        'TIMEOUT': 300,
+        'OPTIONS': {
+            'MAX_ENTRIES': 1000,
+        }
     }
 }
+# To disable caching in development, uncomment:
+# CACHES = {
+#     'default': {
+#         'BACKEND': 'django.core.cache.backends.dummy.DummyCache',
+#     }
+# }
 
 # CORS settings for development
 CORS_ALLOW_ALL_ORIGINS = True

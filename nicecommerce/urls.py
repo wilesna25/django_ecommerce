@@ -6,17 +6,25 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.views.i18n import set_language as django_set_language
+
+from core import views as core_views
 
 urlpatterns = [
     # Admin
     path('admin/', admin.site.urls),
     
+    # Language switcher (custom implementation)
+    path('i18n/setlang/', core_views.set_language, name='set_language'),
+    
     # Accounts (authentication)
     path('accounts/', include('accounts.urls')),
     
-    # Products (home page is product list)
-    path('products/', include('products.urls')),
-    path('', include('products.urls')),  # Root also shows products
+    # Admin Panel (must come before root pattern to avoid slug conflicts)
+    path('admin-panel/', include('admin_panel.urls')),
+    
+    # Inventory Management (Admin only)
+    path('admin-panel/inventory/', include('inventory.urls')),
     
     # Cart
     path('cart/', include('cart.urls')),
@@ -28,8 +36,9 @@ urlpatterns = [
     # Payments
     path('payments/', include('payments.urls')),
     
-    # Admin Panel
-    path('admin-panel/', include('admin_panel.urls')),
+    # Products (home page is product list)
+    path('products/', include('products.urls')),
+    path('', include('products.urls')),  # Root also shows products
     
     # AI Chat API
     path('api/chat/', include('ai_chat.urls')),

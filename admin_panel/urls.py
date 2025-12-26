@@ -19,6 +19,7 @@ urlpatterns = [
     
     # Orders
     path('orders/', views.orders_list, name='orders'),
+    path('orders/<int:order_id>/update/', views.order_update, name='order_update'),
     
     # Customers
     path('customers/', views.customers_list, name='customers'),
@@ -39,5 +40,14 @@ urlpatterns = [
     path('users/<int:user_id>/update/', views.user_update, name='user_update'),
     path('users/<int:user_id>/delete/', views.user_delete, name='user_delete'),
     path('users/<int:user_id>/toggle-active/', views.user_toggle_active, name='user_toggle_active'),
+    
+    # Financial Control
+    path('financial-control/', views.financial_control_dashboard, name='financial_control_dashboard'),
+    path('financial-control/expenditures/', views.expenditures_list, name='financial_control_expenditures'),
+    path('financial-control/expenditures/add/', views.expenditure_add, name='financial_control_expenditure_add'),
+    path('financial-control/expenditures/<int:expenditure_id>/edit/', views.expenditure_edit, name='financial_control_expenditure_edit'),
+    path('financial-control/investments/', views.investments_list, name='financial_control_investments'),
+    path('financial-control/investments/add/', views.investment_add, name='financial_control_investment_add'),
+    path('financial-control/investments/<int:investment_id>/edit/', views.investment_edit, name='financial_control_investment_edit'),
 ]
 

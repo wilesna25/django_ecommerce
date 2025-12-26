@@ -15,7 +15,7 @@ This migration is in progress. The following components have been created:
 - [x] Products app with Product, Category, Waitlist models
 - [x] Cart app with Cart model and context processor
 - [x] Orders app with Order model and OrderService
-- [x] Docker Compose configuration for MySQL and Redis
+- [x] Docker Compose configuration for MySQL (Redis optional)
 - [x] Requirements files (production and development)
 - [x] Basic URL routing
 
@@ -41,7 +41,7 @@ See `plan.plan.md` for the complete migration plan.
 
 - Python 3.10+
 - MySQL 8.0+ (or MariaDB 10.5+)
-- Redis (optional, for caching)
+- Redis (optional, not required - uses Django's built-in cache)
 - Docker and Docker Compose (optional)
 
 ### Installation
@@ -65,7 +65,7 @@ cp .env.example .env
 # Edit .env with your configuration
 ```
 
-4. **Start MySQL and Redis (using Docker):**
+4. **Start MySQL (using Docker, Redis optional):**
 ```bash
 docker-compose up -d
 ```
@@ -172,7 +172,7 @@ django_nicecommerce/
 
 - Django 5.0+ with Python 3.10+
 - MySQL 8.0+ for production database (self-hosted)
-- Redis for caching and sessions (self-hosted)
+- Django's built-in cache (LocMemCache/DatabaseCache) - no Redis required
 - Local file storage for media files (in-house solution)
 - MercadoPago for payments
 - Google Gemini for AI chat (optional - can be disabled)

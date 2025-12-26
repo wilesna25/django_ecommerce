@@ -2,7 +2,7 @@
 Context processors for cart app.
 """
 
-from .models import Cart
+from .services import CartService
 
 
 def cart(request):
@@ -14,11 +14,11 @@ def cart(request):
     {{ cart.get_total_price }}
     """
     if request.user.is_authenticated:
-        cart_obj, _ = Cart.objects.get_or_create(user=request.user)
+        cart_obj = CartService.get_or_create_user_cart(request.user)
     else:
         if not request.session.session_key:
             request.session.create()
-        cart_obj, _ = Cart.objects.get_or_create(session_key=request.session.session_key)
+        cart_obj = CartService.get_or_create_session_cart(request.session.session_key)
     
     return {
         'cart': cart_obj

@@ -1,0 +1,30 @@
+{% extends "admin/change_list.html" %}
+{% load static financial_tags %}
+
+{% block content_title %}
+    {{ block.super }}
+    {% if summary %}
+    <div class="financial-summary-row" style="background: #e8f4f8; padding: 15px; margin: 20px 0; border-radius: 5px; border-left: 4px solid #007cba;">
+        <h3 style="margin-top: 0; color: #007cba;">Period Summary</h3>
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;">
+            <div>
+                <strong>Total Records:</strong><br>
+                <span style="font-size: 1.2em; color: #007cba;">{{ summary.total_count|default:0 }}</span>
+            </div>
+            <div>
+                <strong>Total Amount:</strong><br>
+                <span style="font-size: 1.2em; color: #007cba;">${{ summary.total_amount|default:0|floatformat:2 }}</span>
+            </div>
+            <div>
+                <strong>Approved:</strong><br>
+                <span style="font-size: 1.2em; color: #28a745;">{{ summary.approved_count|default:0 }}</span>
+            </div>
+            <div>
+                <strong>Paid:</strong><br>
+                <span style="font-size: 1.2em; color: #28a745;">{{ summary.paid_count|default:0 }}</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endblock %}
+

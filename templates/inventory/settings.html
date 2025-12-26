@@ -1,0 +1,102 @@
+{% extends 'admin_panel/base.html' %}
+
+{% block page_title %}Inventory Settings{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-6 flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">Inventory Settings</h1>
+            <p class="text-sm text-slate-600 mt-1">Configure inventory thresholds and alerts</p>
+        </div>
+        <a href="{% url 'inventory:list' %}" class="text-blue-600 hover:text-blue-800 text-sm font-medium">← Back to Inventory</a>
+    </div>
+    
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <form method="post" class="space-y-6">
+            {% csrf_token %}
+            
+            <div>
+                <label for="{{ form.low_stock_threshold.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    Low Stock Threshold
+                </label>
+                {{ form.low_stock_threshold }}
+                {% if form.low_stock_threshold.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.low_stock_threshold.errors.0 }}</p>
+                {% endif %}
+                <p class="mt-1 text-sm text-slate-500">Stock level below which low stock alerts are triggered</p>
+            </div>
+            
+            <div>
+                <label for="{{ form.critical_stock_threshold.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    Critical Stock Threshold
+                </label>
+                {{ form.critical_stock_threshold }}
+                {% if form.critical_stock_threshold.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.critical_stock_threshold.errors.0 }}</p>
+                {% endif %}
+                <p class="mt-1 text-sm text-slate-500">Stock level below which critical alerts are triggered (must be less than low stock threshold)</p>
+            </div>
+            
+            <div class="flex items-center">
+                <input type="checkbox" 
+                       id="{{ form.enable_low_stock_alerts.id_for_label }}" 
+                       name="{{ form.enable_low_stock_alerts.name }}"
+                       {% if form.enable_low_stock_alerts.value %}checked{% endif %}
+                       class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                <label for="{{ form.enable_low_stock_alerts.id_for_label }}" class="ml-2 block text-sm text-slate-700">
+                    Enable Low Stock Alerts
+                </label>
+            </div>
+            {% if form.enable_low_stock_alerts.errors %}
+            <p class="text-sm text-red-600">{{ form.enable_low_stock_alerts.errors.0 }}</p>
+            {% endif %}
+            
+            <div class="flex items-center">
+                <input type="checkbox" 
+                       id="{{ form.auto_reorder_enabled.id_for_label }}" 
+                       name="{{ form.auto_reorder_enabled.name }}"
+                       {% if form.auto_reorder_enabled.value %}checked{% endif %}
+                       class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+                <label for="{{ form.auto_reorder_enabled.id_for_label }}" class="ml-2 block text-sm text-slate-700">
+                    Enable Automatic Reorder Suggestions
+                </label>
+            </div>
+            {% if form.auto_reorder_enabled.errors %}
+            <p class="text-sm text-red-600">{{ form.auto_reorder_enabled.errors.0 }}</p>
+            {% endif %}
+            
+            <div>
+                <label for="{{ form.default_reorder_quantity.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    Default Reorder Quantity
+                </label>
+                {{ form.default_reorder_quantity }}
+                {% if form.default_reorder_quantity.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.default_reorder_quantity.errors.0 }}</p>
+                {% endif %}
+                <p class="mt-1 text-sm text-slate-500">Default quantity for automatic reorder suggestions</p>
+            </div>
+            
+            {% if form.non_field_errors %}
+            <div class="p-4 bg-red-50 border border-red-200 rounded-lg">
+                {% for error in form.non_field_errors %}
+                <p class="text-sm text-red-600">{{ error }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            <div class="flex items-center justify-end space-x-4 pt-4 border-t border-slate-200">
+                <a href="{% url 'inventory:list' %}" 
+                   class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50">
+                    Cancel
+                </a>
+                <button type="submit" 
+                        class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium">
+                    Save Settings
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+

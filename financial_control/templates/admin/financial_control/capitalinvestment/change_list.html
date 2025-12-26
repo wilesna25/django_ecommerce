@@ -1,0 +1,30 @@
+{% extends "admin/change_list.html" %}
+{% load static financial_tags %}
+
+{% block content_title %}
+    {{ block.super }}
+    {% if summary %}
+    <div class="financial-summary-row" style="background: #fff3cd; padding: 15px; margin: 20px 0; border-radius: 5px; border-left: 4px solid #ffc107;">
+        <h3 style="margin-top: 0; color: #856404;">Investment Summary</h3>
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;">
+            <div>
+                <strong>Total Investments:</strong><br>
+                <span style="font-size: 1.2em; color: #856404;">{{ summary.total_count|default:0 }}</span>
+            </div>
+            <div>
+                <strong>Total Investment:</strong><br>
+                <span style="font-size: 1.2em; color: #856404;">${{ summary.total_investment|default:0|floatformat:2 }}</span>
+            </div>
+            <div>
+                <strong>Approved:</strong><br>
+                <span style="font-size: 1.2em; color: #28a745;">{{ summary.approved_count|default:0 }}</span>
+            </div>
+            <div>
+                <strong>Completed:</strong><br>
+                <span style="font-size: 1.2em; color: #28a745;">{{ summary.completed_count|default:0 }}</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endblock %}
+

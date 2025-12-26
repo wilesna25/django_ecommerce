@@ -39,8 +39,9 @@ Before you begin, ensure you have the following installed on your system:
 - **Docker Desktop** (recommended for easier database setup)
   - Download from [docker.com](https://www.docker.com/products/docker-desktop/)
   
-- **Redis** (optional, for caching and sessions)
-  - Download from [redis.io](https://redis.io/download/)
+- **Redis** (optional, not required - project uses Django's built-in cache)
+  - Only needed if you want to use Redis specifically
+  - Download from [redis.io](https://redis.io/download/) if needed
   - Or use Docker (recommended)
 
 ---
@@ -99,7 +100,7 @@ docker-compose up -d
 
 This will start:
 - MySQL 8.0 on port `3306`
-- Redis 7 on port `6379`
+- Redis 7 on port `6379` (optional - project works without it)
 
 2. **Verify containers are running:**
 
@@ -107,7 +108,7 @@ This will start:
 docker-compose ps
 ```
 
-You should see both `db` and `redis` services with status "Up".
+You should see `db` service with status "Up". Redis is optional and only needed if you want to use it.
 
 3. **Database credentials (from docker-compose.yml):**
 - **Username:** `nicecommerce`
@@ -176,7 +177,7 @@ Edit the `.env` file and add the following variables with appropriate values:
 
 ```bash
 # Django Configuration
-SECRET_KEY=your-super-secret-key-here-generate-a-random-string
+SECRET_KEY=_u+5ETEN*bvsQc3u0idCQ&)zibz3N5w%e2X15l6HSA3_0pqY#_
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
 
@@ -187,11 +188,23 @@ DATABASE_URL=mysql://nicecommerce:nicecommerce@localhost:3306/nicecommerce
 # For local MySQL (if different credentials):
 # DATABASE_URL=mysql://username:password@localhost:3306/nicecommerce
 
-# Redis Configuration (optional, for caching)
-REDIS_URL=redis://localhost:6379/1
+# Redis Configuration (optional - not required)
+# Project uses Django's built-in cache by default (LocMemCache or DatabaseCache)
+# Only set this if you want to use Redis specifically
+# REDIS_URL=redis://localhost:6379/1
 
-# Email Configuration (development - uses console)
-EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+# Email Configuration
+# For development (emails printed to console):
+# EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+
+# For production (SMTP - see email service configurations below):
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=your_email@gmail.com
+EMAIL_HOST_PASSWORD=your_app_password
+DEFAULT_FROM_EMAIL=noreply@nicecommerce.com
 
 # Application URL
 APP_URL=http://localhost:8000
@@ -227,6 +240,121 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 Or use an online generator: https://djecrety.ir/
 
 Copy the generated key and paste it as the value for `SECRET_KEY` in your `.env` file.
+
+---
+
+### 4. Configure Email Backend
+
+Django supports multiple email backends. Choose the one that fits your needs:
+
+#### Option A: Console Backend (Development Only)
+For development, emails are printed to the console instead of being sent:
+
+```bash
+EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+```
+
+#### Option B: SMTP Backend (Production)
+For production, configure SMTP with your email service provider. Add these to your `.env` file:
+
+**Gmail (Google Workspace)**
+```bash
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=your_email@gmail.com
+EMAIL_HOST_PASSWORD=your_app_password  # Use App Password, not regular password
+DEFAULT_FROM_EMAIL=noreply@nicecommerce.com
+```
+
+> **Note for Gmail:** You need to enable "App Passwords" in your Google Account settings. Regular passwords won't work.
+
+**Outlook / Microsoft 365**
+```bash
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.office365.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=your_email@outlook.com
+EMAIL_HOST_PASSWORD=your_password
+DEFAULT_FROM_EMAIL=noreply@nicecommerce.com
+```
+
+**SendGrid**
+```bash
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.sendgrid.net
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=apikey
+EMAIL_HOST_PASSWORD=your_sendgrid_api_key
+DEFAULT_FROM_EMAIL=noreply@yourdomain.com
+```
+
+**Mailgun**
+```bash
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.mailgun.org
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=postmaster@yourdomain.mailgun.org
+EMAIL_HOST_PASSWORD=your_mailgun_password
+DEFAULT_FROM_EMAIL=noreply@yourdomain.com
+```
+
+**Amazon SES (Simple Email Service)**
+```bash
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=email-smtp.us-east-1.amazonaws.com  # Change region as needed
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=your_ses_smtp_username
+EMAIL_HOST_PASSWORD=your_ses_smtp_password
+DEFAULT_FROM_EMAIL=noreply@yourdomain.com
+```
+
+**Custom SMTP Server**
+```bash
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=your-smtp-server.com
+EMAIL_PORT=587  # or 465 for SSL
+EMAIL_USE_TLS=True  # Use False if using SSL on port 465
+EMAIL_USE_SSL=False  # Set to True if using port 465
+EMAIL_HOST_USER=your_username
+EMAIL_HOST_PASSWORD=your_password
+DEFAULT_FROM_EMAIL=noreply@yourdomain.com
+```
+
+**Self-Hosted Mail Server**
+```bash
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=mail.yourdomain.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=your_email@yourdomain.com
+EMAIL_HOST_PASSWORD=your_password
+DEFAULT_FROM_EMAIL=noreply@yourdomain.com
+```
+
+#### Option C: File Backend (Testing)
+For testing, emails are saved to files:
+
+```bash
+EMAIL_BACKEND=django.core.mail.backends.filebased.EmailBackend
+EMAIL_FILE_PATH=/path/to/app-messages  # Directory where emails will be saved
+```
+
+#### Email Configuration Tips:
+
+1. **Security**: Never commit your `.env` file with real credentials to version control
+2. **App Passwords**: For Gmail and some providers, you need to generate app-specific passwords
+3. **Ports**: 
+   - Port 587: TLS (recommended)
+   - Port 465: SSL (set `EMAIL_USE_SSL=True` and `EMAIL_USE_TLS=False`)
+   - Port 25: Usually blocked by ISPs
+4. **Testing**: Use console backend during development to avoid sending real emails
+5. **DEFAULT_FROM_EMAIL**: Should match your domain for better deliverability
 
 ---
 
@@ -360,9 +488,11 @@ Press `Ctrl+C` in the terminal to stop the development server.
 
 ## Optional Services Setup
 
-### Redis (Caching and Sessions)
+### Redis (Optional - Not Required)
 
-If you want to use Redis for caching and sessions (optional for development):
+**Note**: This project now uses Django's built-in cache framework (LocMemCache or DatabaseCache) instead of Redis. Redis is **optional** and only needed if you specifically want to use it.
+
+If you want to use Redis for caching (optional):
 
 1. **Using Docker** (easiest):
    ```bash
@@ -376,7 +506,23 @@ If you want to use Redis for caching and sessions (optional for development):
    # Should return: PONG
    ```
 
-3. **Update settings** - Redis is already configured in `settings/base.py` to use the `REDIS_URL` environment variable.
+3. **Update settings** - To use Redis, update `settings/base.py`:
+   ```python
+   CACHES = {
+       'default': {
+           'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+           'LOCATION': env('REDIS_URL', default='redis://localhost:6379/1'),
+           'KEY_PREFIX': 'nicecommerce',
+           'TIMEOUT': 300,
+       }
+   }
+   ```
+
+**Default Configuration**: The project uses Django's built-in cache backends:
+- **Development**: LocMemCache (in-memory, fast)
+- **Production**: LocMemCache or DatabaseCache (configurable)
+
+For more information, see `CACHING_AND_RATE_LIMITING.md`.
 
 ### Static Files Collection
 
@@ -608,7 +754,7 @@ If you encounter issues:
 2. Review Django logs in the console output
 3. Check database connection with `python manage.py dbshell`
 4. Verify environment variables are correctly set
-5. Ensure all services (MySQL, Redis) are running
+5. Ensure MySQL is running (Redis is optional)
 
 ---
 

@@ -1,102 +1,272 @@
 {% extends 'base.html' %}
+{% load i18n %}
 
 {% block title %}{{ product.name }} - NiceCommerce{% endblock %}
 
+{% block extra_css %}
+<style>
+    /* Enhanced Product Detail Styles */
+    .thumbnail-active {
+        @apply border-blue-600 ring-2 ring-blue-200;
+    }
+    
+    .size-btn-selected {
+        @apply border-blue-600 bg-blue-600 text-white shadow-md;
+    }
+    
+    .size-btn-out-of-stock {
+        @apply opacity-50 cursor-not-allowed relative;
+    }
+    
+    .size-btn-out-of-stock::after {
+        content: '';
+        @apply absolute inset-0 border-b-2 border-red-500;
+        transform: rotate(-12deg);
+    }
+    
+    .product-image-zoom {
+        transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    
+    .product-image-zoom:hover {
+        transform: scale(1.02);
+    }
+    
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .animate-slide-in {
+        animation: slideIn 0.3s ease-out;
+    }
+    
+    .stock-badge {
+        @apply absolute -top-1 -right-1 bg-green-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center shadow-md;
+    }
+    
+    .stock-low-badge {
+        @apply absolute -top-1 -right-1 bg-amber-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center shadow-md;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="container mx-auto px-4 py-8">
+<div class="container mx-auto px-4 py-6 md:py-8 max-w-7xl">
     <!-- Breadcrumb -->
-    <nav class="mb-6 text-sm">
-        <a href="{% url 'products:list' %}" class="text-blue-600 hover:underline">Products</a>
-        <span class="mx-2">/</span>
-        <a href="{% url 'products:list' %}?category={{ product.category.slug }}" class="text-blue-600 hover:underline">
-            {{ product.category.name }}
-        </a>
-        <span class="mx-2">/</span>
-        <span class="text-gray-500">{{ product.name }}</span>
+    <nav class="mb-6 text-sm" aria-label="Breadcrumb">
+        <ol class="flex items-center space-x-2">
+            <li>
+                <a href="{% url 'products:list' %}" class="text-blue-600 hover:text-blue-700 hover:underline transition-colors">{% trans "Products" %}</a>
+            </li>
+            <li>
+                <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+                </svg>
+            </li>
+            <li>
+                <a href="{% url 'products:list' %}?category={{ product.category.slug }}" class="text-blue-600 hover:text-blue-700 hover:underline transition-colors">
+                    {{ product.category.name }}
+                </a>
+            </li>
+            <li>
+                <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+                </svg>
+            </li>
+            <li>
+                <span class="text-gray-500 font-medium">{{ product.name }}</span>
+            </li>
+        </ol>
     </nav>
     
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16">
         <!-- Product Images -->
-        <div class="sticky top-24 self-start">
+        <div class="sticky top-24 self-start animate-slide-in">
             {% if product.images %}
-                <div class="mb-4 rounded-lg overflow-hidden shadow-xl bg-white">
+                <div class="mb-4 rounded-xl overflow-hidden shadow-2xl bg-white border border-gray-100 relative group">
                     <img id="main-image" src="{{ product.images.0 }}" alt="{{ product.name }}" 
-                         class="w-full h-auto max-h-[600px] object-contain cursor-zoom-in transition-transform duration-300"
+                         class="w-full h-auto max-h-[650px] object-contain cursor-zoom-in product-image-zoom bg-gray-50"
                          onclick="openImageModal('{{ product.images.0 }}')"
                          loading="eager">
+                    <div class="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <span class="bg-black bg-opacity-60 text-white px-3 py-1 rounded-lg text-sm font-medium">
+                            {% trans "Click to zoom" %}
+                        </span>
+                    </div>
                 </div>
                 {% if product.images|length > 1 %}
                     <div class="grid grid-cols-4 gap-3">
                         {% for image in product.images|slice:":4" %}
-                            <button onclick="changeMainImage('{{ image }}')" 
-                                    class="thumbnail-img border-2 border-transparent rounded-lg overflow-hidden hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all"
-                                    aria-label="View image {{ forloop.counter }}">
-                                <img src="{{ image }}" alt="{{ product.name }}" 
-                                     class="w-full h-24 object-cover transition-opacity duration-200 hover:opacity-80">
+                            <button onclick="changeMainImage('{{ image }}', this)" 
+                                    class="thumbnail-img relative border-2 border-gray-200 rounded-lg overflow-hidden hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all group {% if forloop.first %}thumbnail-active{% endif %}"
+                                    aria-label="View image {{ forloop.counter }}"
+                                    data-image-src="{{ image }}">
+                                <img src="{{ image }}" alt="{{ product.name }} - Image {{ forloop.counter }}" 
+                                     class="w-full h-24 md:h-28 object-cover transition-all duration-200 group-hover:opacity-90">
+                                <div class="absolute inset-0 bg-blue-500 opacity-0 group-hover:opacity-10 transition-opacity"></div>
                             </button>
                         {% endfor %}
                     </div>
                 {% endif %}
             {% else %}
-                <div class="w-full h-96 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg flex items-center justify-center shadow-lg">
+                <div class="w-full h-96 md:h-[500px] bg-gradient-to-br from-gray-100 via-gray-50 to-gray-200 rounded-xl flex items-center justify-center shadow-lg border border-gray-200">
                     <div class="text-center">
                         <svg class="w-24 h-24 mx-auto text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                         </svg>
-                        <span class="text-gray-500 font-medium">No Image Available</span>
+                        <span class="text-gray-500 font-medium">{% trans "No Image Available" %}</span>
                     </div>
                 </div>
             {% endif %}
         </div>
         
         <!-- Product Info -->
-        <div>
-            <h1 class="text-3xl font-bold mb-4">{{ product.name }}</h1>
-            
-            {% if product.is_drop %}
-                <span class="inline-block px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm mb-4">Drop</span>
-            {% endif %}
-            
-            <div class="mb-6">
-                <span class="text-3xl font-bold text-gray-900">${{ product.price }}</span>
+        <div class="animate-slide-in">
+            <!-- Title and Badges -->
+            <div class="mb-4">
+                <div class="flex items-start justify-between gap-4 mb-3">
+                    <h1 class="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">{{ product.name }}</h1>
+                    {% if product.is_drop %}
+                        <span class="inline-flex items-center px-3 py-1 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-full text-xs font-bold shadow-md whitespace-nowrap">
+                            <span class="relative flex h-2 w-2 mr-2">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                            </span>
+                            {% trans "DROP" %}
+                        </span>
+                    {% endif %}
+                </div>
+                
+                <!-- Stock Availability Badge -->
+                {% if product.is_available %}
+                    {% if product.total_stock <= 5 %}
+                        <span class="inline-flex items-center px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-semibold mb-4">
+                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                            </svg>
+                            {% trans "Low Stock" %}
+                        </span>
+                    {% else %}
+                        <span class="inline-flex items-center px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold mb-4">
+                            <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                            </svg>
+                            {% trans "In Stock" %}
+                        </span>
+                    {% endif %}
+                {% else %}
+                    <span class="inline-flex items-center px-3 py-1 bg-red-100 text-red-800 rounded-full text-xs font-semibold mb-4">
+                        <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+                        </svg>
+                        {% trans "Out of Stock" %}
+                    </span>
+                {% endif %}
             </div>
             
-            <div class="mb-6">
-                <h3 class="font-semibold mb-2">Description</h3>
-                <p class="text-gray-700">{{ product.description|linebreaks }}</p>
+            <!-- Price -->
+            <div class="mb-6 pb-6 border-b border-gray-200">
+                <div class="flex items-baseline gap-3">
+                    <span class="text-4xl md:text-5xl font-bold text-gray-900">${{ product.price }}</span>
+                </div>
             </div>
             
+            <!-- Description -->
+            <div class="mb-6">
+                <h3 class="font-semibold text-lg mb-3 text-gray-900">{% trans "Description" %}</h3>
+                <div class="text-gray-700 leading-relaxed prose prose-sm max-w-none">
+                    {{ product.description|linebreaks }}
+                </div>
+            </div>
+            
+            <!-- Material -->
             {% if product.material %}
-                <div class="mb-6">
-                    <h3 class="font-semibold mb-2">Material</h3>
+                <div class="mb-6 pb-6 border-b border-gray-200">
+                    <h3 class="font-semibold text-lg mb-2 text-gray-900">{% trans "Material" %}</h3>
                     <p class="text-gray-700">{{ product.material }}</p>
                 </div>
             {% endif %}
             
             <!-- Size Selection -->
-            {% if available_sizes %}
+            {% if available_sizes or all_sizes %}
                 <div class="mb-6">
-                    <h3 class="font-semibold mb-3 text-gray-900">Select Size <span class="text-red-500">*</span></h3>
-                    <div class="flex flex-wrap gap-3">
-                        {% for size in available_sizes %}
-                            <button
-                                data-size="{{ size }}"
-                                class="size-btn px-6 py-3 border-2 border-gray-300 rounded-lg font-medium text-gray-700 hover:border-blue-600 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all"
-                                onclick="selectSize('{{ size }}', this)"
-                                aria-label="Select size {{ size }}"
-                            >
-                                {{ size }}
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-semibold text-lg text-gray-900">
+                            {% trans "Select Size" %} <span class="text-red-500">*</span>
+                        </h3>
+                        {% if product.size_guide %}
+                            <button type="button" onclick="document.getElementById('size-guide-modal').classList.remove('hidden'); document.body.style.overflow = 'hidden';" class="text-sm text-blue-600 hover:text-blue-700 hover:underline font-medium transition-colors">
+                                {% trans "Size Guide" %}
                             </button>
-                        {% endfor %}
+                        {% endif %}
                     </div>
-                    <p id="size-error" class="hidden mt-2 text-sm text-red-600"></p>
+                    <div class="flex flex-wrap gap-3">
+                        {% if size_info_list %}
+                            {% for size_info in size_info_list %}
+                                {% if size_info.available %}
+                                    <button
+                                        data-size="{{ size_info.size }}"
+                                        data-stock="{{ size_info.stock }}"
+                                        class="size-btn relative px-6 py-3 border-2 border-gray-300 rounded-lg font-semibold text-gray-700 hover:border-blue-500 hover:bg-blue-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all transform hover:scale-105"
+                                        onclick="selectSize('{{ size_info.size }}', this, {{ size_info.stock }})"
+                                        aria-label="Select size {{ size_info.size }} - {{ size_info.stock }} in stock"
+                                    >
+                                        <span>{{ size_info.size }}</span>
+                                        {% if size_info.stock <= 3 %}
+                                            <span class="stock-low-badge">{{ size_info.stock }}</span>
+                                        {% endif %}
+                                    </button>
+                                {% else %}
+                                    <button
+                                        data-size="{{ size_info.size }}"
+                                        data-stock="0"
+                                        disabled
+                                        class="size-btn size-btn-out-of-stock px-6 py-3 border-2 border-gray-200 rounded-lg font-semibold text-gray-400 bg-gray-50 cursor-not-allowed"
+                                        aria-label="Size {{ size_info.size }} - Out of stock"
+                                        title="Out of stock"
+                                    >
+                                        <span>{{ size_info.size }}</span>
+                                        <span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
+                                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                                            </svg>
+                                        </span>
+                                    </button>
+                                {% endif %}
+                            {% endfor %}
+                        {% else %}
+                            {% for size in available_sizes %}
+                                <button
+                                    data-size="{{ size }}"
+                                    class="size-btn px-6 py-3 border-2 border-gray-300 rounded-lg font-semibold text-gray-700 hover:border-blue-500 hover:bg-blue-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all transform hover:scale-105"
+                                    onclick="selectSize('{{ size }}', this)"
+                                    aria-label="Select size {{ size }}"
+                                >
+                                    {{ size }}
+                                </button>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                    <p id="size-error" class="hidden mt-3 text-sm text-red-600 font-medium flex items-center" data-message="{% trans 'Please select a size' %}">
+                        <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                        </svg>
+                        <span></span>
+                    </p>
                 </div>
             {% endif %}
             
-            <!-- Add to Cart / Waitlist -->
-            <div class="mb-6">
-                {% if product.is_available and available_sizes %}
-                    <form method="post" action="{% url 'cart:add' %}" class="flex gap-4">
+            <!-- Add to Cart -->
+            <div class="mb-8">
+                {% if available_sizes or all_sizes %}
+                    <form method="post" action="{% url 'cart:add' %}" class="space-y-3">
                         {% csrf_token %}
                         <input type="hidden" name="product_id" value="{{ product.id }}">
                         <input type="hidden" name="size" id="selected-size" value="" required>
@@ -105,71 +275,46 @@
                         <button
                             type="submit"
                             id="add-to-cart-btn"
-                            class="btn btn-primary flex-1 py-3 text-base relative disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="w-full btn btn-primary py-4 text-lg font-semibold relative disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600 transition-all transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl"
                             disabled
                         >
-                            <span id="add-cart-text">Add to Cart</span>
+                            <span id="add-cart-text" class="flex items-center justify-center">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                                </svg>
+                                {% trans "Add to Cart" %}
+                            </span>
                             <span id="add-cart-spinner" class="hidden absolute inset-0 flex items-center justify-center">
-                                <svg class="spinner w-5 h-5 text-white" role="status" aria-hidden="true"></svg>
+                                <svg class="spinner w-6 h-6 text-white" role="status" aria-hidden="true"></svg>
                             </span>
                         </button>
                     </form>
-                {% elif not product.is_available %}
-                    <form method="post" action="{% url 'products:waitlist' product.id %}" class="flex gap-4">
-                        {% csrf_token %}
-                        {% if not user.is_authenticated %}
-                            <input
-                                type="email"
-                                name="email"
-                                placeholder="your.email@example.com"
-                                required
-                                class="flex-1 px-4 py-3 border rounded-lg"
-                            >
-                        {% endif %}
-                        <input type="hidden" name="size" id="selected-size-waitlist" value="">
-                        <button
-                            type="submit"
-                            class="px-6 py-3 bg-gray-600 text-white rounded-lg hover:bg-gray-700 font-semibold"
-                        >
-                            {% if on_waitlist %}On Waitlist{% else %}Join Waitlist{% endif %}
-                        </button>
-                    </form>
+                    {% if not product.is_available or product.total_stock <= 5 %}
+                        <p class="mt-3 text-sm text-amber-600 flex items-start">
+                            <svg class="w-4 h-4 mr-2 mt-0.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                            </svg>
+                            <span>{% if not product.is_available %}{% trans "Limited stock available. Some sizes may be out of stock." %}{% else %}{% trans "Limited stock remaining. Order soon!" %}{% endif %}</span>
+                        </p>
+                    {% endif %}
                 {% else %}
-                    <p class="text-red-600 font-semibold">Product currently unavailable</p>
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                        <p class="text-red-700 font-semibold flex items-center">
+                            <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+                            </svg>
+                            {% trans "Product currently unavailable" %}
+                        </p>
+                    </div>
                 {% endif %}
             </div>
-            
-            <!-- Size Guide -->
-            {% if product.size_guide %}
-                <div class="mb-6">
-                    <h3 class="font-semibold mb-2">Size Guide</h3>
-                    <div class="bg-gray-50 p-4 rounded">
-                        <table class="w-full text-sm">
-                            <thead>
-                                <tr class="border-b">
-                                    <th class="text-left py-2">Size</th>
-                                    <th class="text-left py-2">Measurements</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for size, measurement in product.size_guide.items %}
-                                    <tr class="border-b">
-                                        <td class="py-2 font-semibold">{{ size }}</td>
-                                        <td class="py-2">{{ measurement }}</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            {% endif %}
         </div>
     </div>
     
     <!-- Related Products -->
     {% if related_products %}
-        <div class="mt-12">
-            <h2 class="text-2xl font-bold mb-6">Related Products</h2>
+        <div class="mt-16 pt-12 border-t border-gray-200">
+            <h2 class="text-3xl font-bold mb-8 text-gray-900">{% trans "You May Also Like" %}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 {% for related in related_products %}
                     {% include 'includes/product_card.html' with product=related %}
@@ -179,9 +324,55 @@
     {% endif %}
 </div>
 
+<!-- Size Guide Modal -->
+{% if product.size_guide %}
+<div id="size-guide-modal" class="hidden fixed inset-0 z-50 bg-black bg-opacity-60 flex items-center justify-center p-4" onclick="closeSizeGuideModal()">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+        <div class="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
+            <h3 class="text-2xl font-bold text-gray-900">{% trans "Size Guide" %}</h3>
+            <button onclick="closeSizeGuideModal()" class="text-gray-400 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg p-1 transition-colors" aria-label="Close size guide">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+        <div class="p-6">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b-2 border-gray-200">
+                            <th class="text-left py-4 px-4 font-bold text-gray-900 uppercase text-sm tracking-wider">{% trans "Size" %}</th>
+                            <th class="text-left py-4 px-4 font-bold text-gray-900 uppercase text-sm tracking-wider">{% trans "Measurements" %}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for size, measurement in product.size_guide.items %}
+                            <tr class="hover:bg-blue-50 transition-colors">
+                                <td class="py-4 px-4 font-semibold text-gray-900 text-lg">{{ size }}</td>
+                                <td class="py-4 px-4 text-gray-700">
+                                    {% if measurement.items %}
+                                        <ul class="space-y-1">
+                                            {% for key, value in measurement.items %}
+                                                <li><span class="font-medium capitalize">{{ key }}:</span> {{ value }}</li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% else %}
+                                        {{ measurement }}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- Image Modal -->
-<div id="image-modal" class="hidden fixed inset-0 z-50 bg-black bg-opacity-90 flex items-center justify-center p-4" onclick="closeImageModal()">
-    <button onclick="closeImageModal()" class="absolute top-4 right-4 text-white hover:text-gray-300 focus:outline-none z-10" aria-label="Close image">
+<div id="image-modal" class="hidden fixed inset-0 z-50 bg-black bg-opacity-95 flex items-center justify-center p-4" onclick="closeImageModal()">
+    <button onclick="closeImageModal()" class="absolute top-4 right-4 text-white hover:text-gray-300 focus:outline-none z-10 p-2 hover:bg-white hover:bg-opacity-10 rounded-lg transition-colors" aria-label="Close image">
         <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
         </svg>
@@ -190,11 +381,25 @@
 </div>
 
 <script>
-function changeMainImage(imageSrc) {
+function changeMainImage(imageSrc, button) {
     const mainImage = document.getElementById('main-image');
     if (mainImage) {
-        mainImage.src = imageSrc;
-        mainImage.setAttribute('onclick', `openImageModal('${imageSrc}')`);
+        // Fade out
+        mainImage.style.opacity = '0';
+        setTimeout(() => {
+            mainImage.src = imageSrc;
+            mainImage.setAttribute('onclick', `openImageModal('${imageSrc}')`);
+            // Fade in
+            mainImage.style.opacity = '1';
+        }, 150);
+    }
+    
+    // Update thumbnail active state
+    document.querySelectorAll('.thumbnail-img').forEach(thumb => {
+        thumb.classList.remove('thumbnail-active');
+    });
+    if (button) {
+        button.classList.add('thumbnail-active');
     }
 }
 
@@ -216,14 +421,7 @@ function closeImageModal() {
     }
 }
 
-// Close modal on ESC key
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        closeImageModal();
-    }
-});
-
-function selectSize(size, button) {
+function selectSize(size, button, stock) {
     // Update selected size input
     const sizeInput = document.getElementById('selected-size');
     const waitlistInput = document.getElementById('selected-size-waitlist');
@@ -243,17 +441,34 @@ function selectSize(size, button) {
         sizeError.classList.add('hidden');
     }
     
-    // Update button styles
-    document.querySelectorAll('.size-btn').forEach(btn => {
-        btn.classList.remove('border-blue-600', 'bg-blue-50', 'text-blue-700');
+    // Update button styles - remove selected state from all
+    document.querySelectorAll('.size-btn:not(:disabled)').forEach(btn => {
+        btn.classList.remove('size-btn-selected', 'border-blue-600', 'bg-blue-600', 'text-white');
         btn.classList.add('border-gray-300', 'text-gray-700');
     });
     
-    if (button) {
-        button.classList.remove('border-gray-300', 'text-gray-700');
-        button.classList.add('border-blue-600', 'bg-blue-50', 'text-blue-700');
+    // Add selected state to clicked button
+    if (button && !button.disabled) {
+        button.classList.remove('border-gray-300', 'text-gray-700', 'hover:border-blue-500', 'hover:bg-blue-50');
+        button.classList.add('size-btn-selected');
     }
 }
+
+function closeSizeGuideModal() {
+    const modal = document.getElementById('size-guide-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+}
+
+// Close modals on ESC key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeImageModal();
+        closeSizeGuideModal();
+    }
+});
 
 // Form submission with loading state
 const addToCartForm = document.querySelector('form[action*="cart:add"]');
@@ -265,14 +480,16 @@ if (addToCartForm) {
         const addCartSpinner = document.getElementById('add-cart-spinner');
         const sizeError = document.getElementById('size-error');
         
-        if (!sizeInput || !sizeInput.value) {
-            e.preventDefault();
-            if (sizeError) {
-                sizeError.textContent = 'Please select a size';
-                sizeError.classList.remove('hidden');
+            if (!sizeInput || !sizeInput.value) {
+                e.preventDefault();
+                if (sizeError) {
+                    // Get translated error message from data attribute
+                    const errorMsg = document.getElementById('size-error').dataset.message || 'Please select a size';
+                    sizeError.querySelector('span').textContent = errorMsg;
+                    sizeError.classList.remove('hidden');
+                }
+                return false;
             }
-            return false;
-        }
         
         if (addToCartBtn && addCartText && addCartSpinner) {
             addToCartBtn.disabled = true;

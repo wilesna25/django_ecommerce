@@ -16,8 +16,19 @@ from django.conf import settings
 from .forms import SignUpForm, LoginForm, ProfileUpdateForm, PasswordChangeForm
 from .models import User, PasswordResetToken
 from core.utils import generate_secure_token
+from core.decorators import rate_limit_by_ip
+from django.conf import settings
+from cart.services import CartService
 
 
+@method_decorator(
+    rate_limit_by_ip(
+        requests=getattr(settings, 'RATELIMIT_SIGNUP_ATTEMPTS', 5),
+        period=getattr(settings, 'RATELIMIT_SIGNUP_PERIOD', 900),
+        block=True
+    ),
+    name='dispatch'
+)
 class SignUpView(FormView):
     """View for user registration."""
     
@@ -33,12 +44,33 @@ class SignUpView(FormView):
     
     def form_valid(self, form):
         """Create user and log them in."""
+        # Store session key before login (needed for cart merging)
+        session_key = self.request.session.session_key
+        
         user = form.save()
         login(self.request, user)
+        
+        # Merge session cart into user cart if session cart exists
+        if session_key:
+            try:
+                CartService.merge_cart_on_login(user, session_key)
+            except Exception:
+                # Silently fail if cart merge fails (not critical for signup)
+                # Log the error in production
+                pass
+        
         messages.success(self.request, "Account created successfully! Welcome to NiceCommerce.")
         return redirect(self.get_success_url())
 
 
+@method_decorator(
+    rate_limit_by_ip(
+        requests=getattr(settings, 'RATELIMIT_LOGIN_ATTEMPTS', 5),
+        period=getattr(settings, 'RATELIMIT_LOGIN_PERIOD', 900),
+        block=True
+    ),
+    name='dispatch'
+)
 class LoginView(FormView):
     """View for user login."""
     
@@ -49,16 +81,31 @@ class LoginView(FormView):
     def dispatch(self, request, *args, **kwargs):
         """Redirect if already authenticated."""
         if request.user.is_authenticated:
-            return redirect(self.get_success_url())
+            # Ignore next parameter when redirecting authenticated users to avoid loops
+            return redirect('/')
         return super().dispatch(request, *args, **kwargs)
     
     def get_success_url(self):
         """Get redirect URL from next parameter or default."""
         next_url = self.request.GET.get('next', '/')
+        # Prevent redirect loops by ensuring next is not the login page
+        login_url = reverse('accounts:login')
+        # Normalize URLs by removing trailing slashes for comparison
+        login_url_normalized = login_url.rstrip('/')
+        next_url_normalized = next_url.split('?')[0].rstrip('/')
+        
+        # Check if next points to login page (with or without trailing slash, with or without query params)
+        if (next_url_normalized == login_url_normalized or 
+            next_url.startswith(login_url) or 
+            next_url.startswith(login_url + '/')):
+            return '/'
         return next_url
     
     def form_valid(self, form):
         """Authenticate and log in user."""
+        # Store session key before login (needed for cart merging)
+        session_key = self.request.session.session_key
+        
         email = form.cleaned_data['email']
         password = form.cleaned_data['password']
         remember_me = form.cleaned_data.get('remember_me', False)
@@ -80,6 +127,16 @@ class LoginView(FormView):
         # Log in user
         login(self.request, user)
         
+        # Merge session cart into user cart if session cart exists
+        # This ensures cart items added while logged out are preserved after login
+        if session_key:
+            try:
+                CartService.merge_cart_on_login(user, session_key)
+            except Exception:
+                # Silently fail if cart merge fails (not critical for login)
+                # In production, log this error for monitoring
+                pass
+        
         # Set session expiry based on remember_me
         if remember_me:
             self.request.session.set_expiry(60 * 60 * 24 * 30)  # 30 days
@@ -92,24 +149,66 @@ class LoginView(FormView):
 
 @require_http_methods(["POST", "GET"])
 def logout_view(request):
-    """View for user logout."""
-    if request.method == 'POST' or request.user.is_authenticated:
+    """
+    View for user logout.
+    
+    This view properly clears all session data and authentication:
+    1. Logs out the user (clears authentication)
+    2. Flushes the entire session (clears all session data)
+    3. Deletes the session cookie
+    4. Clears any session-based cart data
+    
+    Security Best Practices:
+    - Flushes session to prevent session fixation attacks
+    - Clears all session data, not just authentication
+    - Works with both POST and GET (for convenience, but POST is preferred)
+    """
+    # Only process logout if user is authenticated or if it's a POST request
+    if request.user.is_authenticated or request.method == 'POST':
+        # Store session key before logout (needed for cart cleanup)
+        session_key = request.session.session_key
+        
+        # Step 1: Log out the user (clears authentication)
         django_logout(request)
+        
+        # Step 2: Flush the entire session to clear all session data
+        # This prevents session data from persisting after logout
+        request.session.flush()
+        
+        # Step 3: Create a new empty session to prevent session fixation
+        # This ensures a fresh session is created for the next request
+        request.session.create()
+        
+        # Step 4: Clear any session-based cart data (optional cleanup)
+        # This prevents cart data from being associated with the old session
+        if session_key:
+            try:
+                from cart.models import Cart
+                Cart.objects.filter(session_key=session_key).delete()
+            except Exception:
+                # Silently fail if cart cleanup fails (not critical)
+                pass
+        
         messages.success(request, "You have been logged out successfully.")
+    
     return redirect('/')
 
 
-@login_required
+@method_decorator(login_required, name='dispatch')
 class ProfileView(UpdateView):
     """View for viewing and updating user profile."""
     
     model = User
     form_class = ProfileUpdateForm
     template_name = 'accounts/profile.html'
-    success_url = '/account/'
+    success_url = None  # Will be set via get_success_url() to use reverse()
     
     def get_object(self):
         return self.request.user
+    
+    def get_success_url(self):
+        """Return the URL to redirect to after successful form submission."""
+        return reverse('accounts:profile')
     
     def form_valid(self, form):
         messages.success(self.request, "Profile updated successfully!")
@@ -133,6 +232,11 @@ def password_change_view(request):
     return render(request, 'accounts/password_change.html', {'form': form})
 
 
+@rate_limit_by_ip(
+    requests=getattr(settings, 'RATELIMIT_PASSWORD_RESET', 3),
+    period=getattr(settings, 'RATELIMIT_PASSWORD_RESET_PERIOD', 3600),
+    block=True
+)
 @require_http_methods(["GET", "POST"])
 def password_reset_request_view(request):
     """View for requesting password reset."""
@@ -218,7 +322,7 @@ def password_reset_confirm_view(request, token):
     return redirect('accounts:login')
 
 
-@login_required
+@method_decorator(login_required, name='dispatch')
 class AccountSettingsView(TemplateView):
     """View for account settings page."""
     template_name = 'accounts/settings.html'

@@ -3,6 +3,7 @@ Forms for orders app.
 """
 
 from django import forms
+from .models import Order
 
 
 class CheckoutForm(forms.Form):
@@ -102,4 +103,59 @@ class CheckoutForm(forms.Form):
             'country': self.cleaned_data['country'],
             'notes': self.cleaned_data.get('notes', ''),
         }
+
+
+class OrderStatusUpdateForm(forms.ModelForm):
+    """Form for updating order status with pending reason."""
+    
+    pending_reason = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={
+            'class': 'form-control',
+            'rows': 4,
+            'placeholder': 'Explain why the order is pending (e.g., "Awaiting payment confirmation", "Payment method verification required", "Manual review needed")'
+        }),
+        label='Pending Reason',
+        help_text='Required when setting status to "Pending". Explain why the order is in pending status.'
+    )
+    
+    tracking_number = forms.CharField(
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Enter tracking number'
+        }),
+        label='Tracking Number',
+        help_text='Optional. Required when setting status to "Shipped".'
+    )
+    
+    class Meta:
+        model = Order
+        fields = ['status', 'pending_reason', 'tracking_number']
+        widgets = {
+            'status': forms.Select(attrs={
+                'class': 'form-control'
+            })
+        }
+    
+    def clean(self):
+        """Validate form data."""
+        cleaned_data = super().clean()
+        status = cleaned_data.get('status')
+        pending_reason = cleaned_data.get('pending_reason', '').strip()
+        tracking_number = cleaned_data.get('tracking_number', '').strip()
+        
+        # If status is pending, require pending_reason
+        if status == 'pending' and not pending_reason:
+            raise forms.ValidationError({
+                'pending_reason': 'Pending reason is required when setting status to "Pending".'
+            })
+        
+        # If status is shipped, recommend tracking number
+        if status == 'shipped' and not tracking_number:
+            # Make it a warning, not an error - tracking might be added later
+            pass
+        
+        return cleaned_data
 

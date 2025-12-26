@@ -1,0 +1,279 @@
+{% extends 'admin_panel/base.html' %}
+
+{% block page_title %}Adjust Stock{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="mb-6">
+        <a href="{% url 'inventory:list' %}" class="text-blue-600 hover:text-blue-800 text-sm font-medium">← Back to Inventory</a>
+        {% if product %}
+        <span class="text-slate-400 mx-2">/</span>
+        <a href="{% url 'inventory:detail' product.id %}" class="text-blue-600 hover:text-blue-800 text-sm font-medium">Product Details</a>
+        {% endif %}
+    </div>
+    
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <h1 class="text-2xl font-bold text-slate-900 mb-6">Adjust Stock</h1>
+        
+        {% if product %}
+        <div class="mb-6 p-4 bg-slate-50 rounded-lg">
+            <p class="text-sm text-slate-600">Product:</p>
+            <p class="text-lg font-semibold text-slate-900">{{ product.name }}</p>
+            {% if size %}
+            <p class="text-sm text-slate-600 mt-1">Size: <span class="font-medium">{{ size }}</span> | Current Stock: <span class="font-medium">{% for s, stock in product.sizes.items %}{% if s == size %}{{ stock }}{% endif %}{% endfor %}</span></p>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        <form method="post" class="space-y-6">
+            {% csrf_token %}
+            
+            {% if not product %}
+            <div>
+                <label for="{{ form.product.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    Product *
+                </label>
+                {{ form.product }}
+                {% if form.product.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.product.errors.0 }}</p>
+                {% endif %}
+            </div>
+            {% else %}
+            <input type="hidden" name="product" value="{{ product.id }}">
+            {% endif %}
+            
+            <div>
+                <label for="{{ form.size.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    Size *
+                </label>
+                {{ form.size }}
+                {% if form.size.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.size.errors.0 }}</p>
+                {% endif %}
+                <p class="mt-1 text-sm text-slate-500">Select a size from the available options</p>
+            </div>
+            
+            
+            <div>
+                <div class="mb-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <div class="flex items-center">
+                        {{ form.set_absolute_value }}
+                        <label for="{{ form.set_absolute_value.id_for_label }}" class="ml-2 text-sm font-medium text-slate-700 cursor-pointer">
+                            {{ form.set_absolute_value.label }}
+                        </label>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500 ml-6">{{ form.set_absolute_value.help_text }}</p>
+                </div>
+            </div>
+            
+            <div>
+                <label for="{{ form.quantity.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    <span id="quantity-label">Adjustment Quantity</span> *
+                </label>
+                {{ form.quantity }}
+                {% if form.quantity.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.quantity.errors.0 }}</p>
+                {% endif %}
+                <p class="mt-1 text-sm text-slate-500" id="quantity-help">
+                    Enter positive number to add stock, negative to remove stock
+                </p>
+            </div>
+            
+            <div>
+                <label for="{{ form.movement_type.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    Movement Type *
+                </label>
+                {{ form.movement_type }}
+                {% if form.movement_type.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.movement_type.errors.0 }}</p>
+                {% endif %}
+            </div>
+            
+            <div>
+                <label for="{{ form.reason.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    Reason
+                </label>
+                {{ form.reason }}
+                {% if form.reason.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.reason.errors.0 }}</p>
+                {% endif %}
+            </div>
+            
+            <div>
+                <label for="{{ form.notes.id_for_label }}" class="block text-sm font-medium text-slate-700 mb-2">
+                    Notes
+                </label>
+                {{ form.notes }}
+                {% if form.notes.errors %}
+                <p class="mt-1 text-sm text-red-600">{{ form.notes.errors.0 }}</p>
+                {% endif %}
+            </div>
+            
+            <div class="flex items-center justify-end space-x-4 pt-4 border-t border-slate-200">
+                <a href="{% url 'inventory:list' %}" 
+                   class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50">
+                    Cancel
+                </a>
+                <button type="submit" 
+                        class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium">
+                    Adjust Stock
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    /* Select dropdown arrow styling */
+    select[id="id_product"],
+    select[id="id_size"],
+    select[name="movement_type"],
+    select[name="reason"] {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23475569' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+        background-position: right 0.75rem center;
+        background-repeat: no-repeat;
+        background-size: 1.25em 1.25em;
+        padding-right: 2.75rem;
+    }
+    
+    select[id="id_product"]:disabled,
+    select[id="id_size"]:disabled {
+        background-color: #f1f5f9;
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const productSelect = document.getElementById('id_product');
+    const sizeSelect = document.getElementById('id_size');
+    const hiddenProductInput = document.querySelector('input[name="product"][type="hidden"]');
+    const setAbsoluteCheckbox = document.getElementById('id_set_absolute_value');
+    const quantityLabel = document.getElementById('quantity-label');
+    const quantityHelp = document.getElementById('quantity-help');
+    const quantityInput = document.getElementById('id_quantity');
+    
+    // Update quantity field label and help text based on checkbox state
+    if (setAbsoluteCheckbox && quantityLabel && quantityHelp) {
+        function updateQuantityFieldLabels() {
+            if (setAbsoluteCheckbox.checked) {
+                quantityLabel.textContent = 'Set Stock To';
+                quantityHelp.textContent = 'Enter the exact stock quantity you want to set for this size';
+                if (quantityInput) {
+                    quantityInput.setAttribute('min', '0');
+                }
+            } else {
+                quantityLabel.textContent = 'Adjustment Quantity';
+                quantityHelp.textContent = 'Enter positive number to add stock, negative to remove stock';
+                if (quantityInput) {
+                    quantityInput.removeAttribute('min');
+                }
+            }
+        }
+        
+        // Update on checkbox change
+        setAbsoluteCheckbox.addEventListener('change', updateQuantityFieldLabels);
+        
+        // Update on page load
+        updateQuantityFieldLabels();
+    }
+    
+    if (sizeSelect) {
+        // Function to update size dropdown
+        function updateSizeDropdown(productId) {
+            if (!productId) {
+                sizeSelect.innerHTML = '<option value="">---------</option>';
+                sizeSelect.disabled = true;
+                return;
+            }
+            
+            // Show loading state
+            sizeSelect.innerHTML = '<option value="">Loading sizes...</option>';
+            sizeSelect.disabled = true;
+            
+            // Fetch sizes for the selected product
+            // Construct URL: /admin-panel/inventory/product/{productId}/sizes/
+            const sizesUrl = `/admin-panel/inventory/product/${productId}/sizes/`;
+            fetch(sizesUrl, {
+                method: 'GET',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin'
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(err => {
+                        throw new Error(err.error || `HTTP ${response.status}: ${response.statusText}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success !== false && data.sizes && data.sizes.length > 0) {
+                    // Clear existing options
+                    sizeSelect.innerHTML = '<option value="">---------</option>';
+                    
+                    // Add size options
+                    data.sizes.forEach(function(sizeData) {
+                        const option = document.createElement('option');
+                        option.value = sizeData.size;
+                        option.textContent = sizeData.display;
+                        sizeSelect.appendChild(option);
+                    });
+                    
+                    sizeSelect.disabled = false;
+                    
+                    // If there's a pre-selected size, set it
+                    {% if size %}
+                    const preselectedSize = '{{ size }}';
+                    if (preselectedSize && sizeSelect.querySelector(`option[value="${preselectedSize}"]`)) {
+                        sizeSelect.value = preselectedSize;
+                    }
+                    {% endif %}
+                } else {
+                    const errorMsg = data.error || 'No sizes available for this product';
+                    sizeSelect.innerHTML = `<option value="">${errorMsg}</option>`;
+                    sizeSelect.disabled = true;
+                    console.warn('No sizes available:', data);
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching sizes:', error);
+                const errorMsg = error.message || 'Error loading sizes';
+                sizeSelect.innerHTML = `<option value="">${errorMsg}</option>`;
+                sizeSelect.disabled = true;
+            });
+        }
+        
+        // Handle product selection change (if dropdown exists)
+        if (productSelect) {
+            productSelect.addEventListener('change', function() {
+                const productId = this.value;
+                updateSizeDropdown(productId);
+            });
+        }
+        
+        // Determine initial product ID
+        let initialProductId = null;
+        {% if product %}
+        // Product is pre-selected via hidden input
+        initialProductId = {{ product.id }};
+        {% elif productSelect %}
+        // Product might be selected in dropdown
+        initialProductId = productSelect.value;
+        {% endif %}
+        
+        // Update sizes on page load if product is selected
+        if (initialProductId) {
+            updateSizeDropdown(initialProductId);
+        } else {
+            // No product selected, disable size dropdown
+            sizeSelect.disabled = true;
+        }
+    }
+});
+</script>
+{% endblock %}
+

@@ -40,19 +40,25 @@ This project is configured to use **100% in-house solutions** with no cloud serv
   - All processing done locally
 
 ### 5. **Caching**
-- **Status**: ✅ In-house (Redis)
-- **Implementation**: Redis (self-hosted)
-- **Configuration**: Set via `REDIS_URL` environment variable
-- **Note**: Redis can run locally or on your own server
+- **Status**: ✅ Fully in-house (Django built-in)
+- **Implementation**: Django's built-in cache backends
+  - **LocMemCache**: In-memory cache (default, single server)
+  - **DatabaseCache**: Database-backed cache (multi-server)
+  - **FileBasedCache**: File-based cache (alternative)
+- **Configuration**: Set in `settings/base.py` (no external dependencies)
+- **Note**: No Redis required - uses Django's native cache framework
+- **Rate Limiting**: Custom implementation using Django cache (no external deps)
 
 ### 6. **Email**
-- **Status**: ✅ In-house (SMTP)
-- **Implementation**: Django's email backend
+- **Status**: ✅ In-house (SMTP) - **Default Configuration**
+- **Implementation**: Django's built-in SMTP backend
+- **Default**: Uses SMTP (no cloud dependencies)
 - **Options**:
+  - Gmail, SendGrid, Mailgun, Outlook (any SMTP provider)
   - Local SMTP server
   - Self-hosted mail server
-  - Any SMTP provider (not cloud-specific)
 - **Configuration**: Set via email settings in `.env`
+- **Note**: `django-ses` package is optional - only needed if using AWS SES instead of SMTP
 
 ## ⚠️ Optional External Services
 
@@ -106,8 +112,10 @@ django_nicecommerce/
 # Database (In-house MySQL)
 DATABASE_URL=mysql://user:password@localhost:3306/nicecommerce
 
-# Redis Cache (In-house)
-REDIS_URL=redis://localhost:6379/1
+# Cache Configuration (Django built-in - no Redis needed)
+# Uses LocMemCache by default (in-memory, fast)
+# For multi-server: switch to DatabaseCache in production.py
+# REDIS_URL is optional - only needed if you want to use Redis specifically
 
 # Email (In-house SMTP)
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
@@ -130,7 +138,7 @@ SLACK_WEBHOOK_URL=  # Leave empty to disable
 
 ### Option 1: Fully Self-Hosted
 - MySQL on your server
-- Redis on your server
+- Django's built-in cache (no Redis needed)
 - SMTP server on your server
 - All files stored locally
 - No cloud dependencies
@@ -189,7 +197,7 @@ cat requirements.txt | grep -i "cloud\|firebase\|aws"
 
 - [Django File Storage Documentation](https://docs.djangoproject.com/en/stable/topics/files/)
 - [Django Static Files](https://docs.djangoproject.com/en/stable/howto/static-files/)
+- [Django Cache Framework](https://docs.djangoproject.com/en/stable/topics/cache/)
 - [MySQL Documentation](https://dev.mysql.com/doc/)
 - [MariaDB Documentation](https://mariadb.com/kb/en/documentation/)
-- [Redis Documentation](https://redis.io/documentation)
 

@@ -1,0 +1,5 @@
+# This directory contains Django translation files
+# Run: python manage.py makemessages -l en
+# Run: python manage.py makemessages -l es
+# Run: python manage.py compilemessages
+

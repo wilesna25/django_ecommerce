@@ -1,0 +1,167 @@
+{% extends 'admin_panel/base.html' %}
+
+{% block page_title %}Inventory Detail - {{ product.name }}{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <a href="{% url 'inventory:list' %}" class="text-blue-600 hover:text-blue-800 text-sm font-medium">← Back to Inventory</a>
+</div>
+
+<!-- Product Header -->
+<div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6 mb-6">
+    <div class="flex items-start justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900 mb-2">{{ product.name }}</h1>
+            <p class="text-sm text-slate-600">SKU: {{ product.id }} | Category: {{ product.category.name }}</p>
+            <p class="text-lg font-semibold text-slate-900 mt-2">Price: ${{ product.price }}</p>
+        </div>
+        <div>
+            <a href="{% url 'inventory:adjust_product' product.id %}" 
+               class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-medium">
+                Adjust Stock
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Stock by Size -->
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-semibold text-slate-900 mb-4">Stock by Size</h2>
+        <div class="space-y-3">
+            {% for size, stock in product.sizes.items %}
+            <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                <span class="font-medium text-slate-900">Size {{ size }}</span>
+                <div class="flex items-center space-x-4">
+                    <span class="px-3 py-1 rounded text-sm font-medium
+                        {% if stock == 0 %}bg-red-100 text-red-800
+                        {% elif stock < 10 %}bg-amber-100 text-amber-800
+                        {% else %}bg-emerald-100 text-emerald-800{% endif %}">
+                        {{ stock }} units
+                    </span>
+                    <a href="{% url 'inventory:adjust_product' product.id %}?size={{ size }}" 
+                       class="text-emerald-600 hover:text-emerald-800 text-sm font-medium">
+                        Adjust
+                    </a>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-slate-500">No sizes configured</p>
+            {% endfor %}
+        </div>
+        
+        <div class="mt-4 pt-4 border-t border-slate-200">
+            <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-900">Total Stock</span>
+                <span class="text-xl font-bold text-slate-900">{{ product.total_stock }}</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Active Alerts -->
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-semibold text-slate-900 mb-4">Active Alerts</h2>
+        {% if alerts %}
+        <div class="space-y-3">
+            {% for alert in alerts %}
+            <div class="p-3 rounded-lg border
+                {% if alert.severity == 'critical' %}bg-red-50 border-red-200
+                {% elif alert.severity == 'warning' %}bg-amber-50 border-amber-200
+                {% else %}bg-blue-50 border-blue-200{% endif %}">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="font-medium text-slate-900">{{ alert.get_alert_type_display }}</p>
+                        <p class="text-sm text-slate-600 mt-1">{{ alert.message }}</p>
+                        <p class="text-xs text-slate-500 mt-1">{{ alert.created_at|date:"M d, Y H:i" }}</p>
+                    </div>
+                    <form method="post" action="{% url 'inventory:alert_resolve' alert.id %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="text-sm text-slate-600 hover:text-slate-900">
+                            Resolve
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-slate-500">No active alerts</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Stock History -->
+<div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6 mt-6">
+    <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-slate-900">Stock Movement History</h2>
+        <div class="flex items-center space-x-2">
+            <select id="sizeFilter" onchange="filterBySize()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                <option value="">All Sizes</option>
+                {% for size in available_sizes %}
+                <option value="{{ size }}" {% if size_filter == size %}selected{% endif %}>{{ size }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    
+    <div class="overflow-x-auto">
+        <table class="w-full">
+            <thead class="bg-slate-50 border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Date</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Size</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Type</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Quantity</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Before</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">After</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">User</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Notes</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+                {% for movement in stock_history %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 text-sm text-slate-600">{{ movement.created_at|date:"M d, Y H:i" }}</td>
+                    <td class="px-4 py-3 text-sm font-medium text-slate-900">{{ movement.size }}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 text-xs font-medium rounded
+                            {% if movement.movement_type == 'sale' %}bg-red-100 text-red-800
+                            {% elif movement.movement_type == 'restock' or movement.movement_type == 'return' %}bg-emerald-100 text-emerald-800
+                            {% else %}bg-blue-100 text-blue-800{% endif %}">
+                            {{ movement.get_movement_type_display }}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-sm font-medium {% if movement.quantity < 0 %}text-red-600{% else %}text-emerald-600{% endif %}">
+                        {{ movement.quantity|stringformat:"+d" }}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-slate-600">{{ movement.quantity_before }}</td>
+                    <td class="px-4 py-3 text-sm font-medium text-slate-900">{{ movement.quantity_after }}</td>
+                    <td class="px-4 py-3 text-sm text-slate-600">{{ movement.user.email|default:"System" }}</td>
+                    <td class="px-4 py-3 text-sm text-slate-600">{{ movement.notes|truncatewords:10 }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="px-4 py-12 text-center text-slate-500">
+                        No stock movements found
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function filterBySize() {
+    const size = document.getElementById('sizeFilter').value;
+    const url = new URL(window.location.href);
+    if (size) {
+        url.searchParams.set('size', size);
+    } else {
+        url.searchParams.delete('size');
+    }
+    window.location.href = url.toString();
+}
+</script>
+{% endblock %}
+

@@ -60,20 +60,40 @@
                         <div class="font-semibold text-slate-900">${{ order.total }}</div>
                     </td>
                     <td class="px-6 py-4">
-                        <span class="px-2 py-1 text-xs font-medium rounded
-                            {% if order.status == 'delivered' %}bg-emerald-100 text-emerald-800
-                            {% elif order.status == 'shipped' %}bg-blue-100 text-blue-800
-                            {% elif order.status == 'processing' %}bg-amber-100 text-amber-800
-                            {% elif order.status == 'cancelled' %}bg-red-100 text-red-800
-                            {% else %}bg-slate-100 text-slate-800{% endif %}">
-                            {{ order.get_status_display }}
-                        </span>
+                        <div class="flex flex-col gap-1">
+                            <span class="px-2 py-1 text-xs font-medium rounded
+                                {% if order.status == 'delivered' %}bg-emerald-100 text-emerald-800
+                                {% elif order.status == 'shipped' %}bg-blue-100 text-blue-800
+                                {% elif order.status == 'processing' %}bg-amber-100 text-amber-800
+                                {% elif order.status == 'cancelled' %}bg-red-100 text-red-800
+                                {% else %}bg-slate-100 text-slate-800{% endif %}">
+                                {{ order.get_status_display }}
+                            </span>
+                            {% if order.status == 'pending' and order.pending_reason %}
+                                <span class="text-xs text-slate-500 italic" title="{{ order.pending_reason }}">
+                                    {{ order.pending_reason|truncatewords:8 }}
+                                </span>
+                            {% endif %}
+                            {% if order.status == 'pending' and order.pending_timestamp %}
+                                <span class="text-xs text-slate-400">
+                                    Since {{ order.pending_timestamp|date:"M d, Y" }}
+                                </span>
+                            {% endif %}
+                        </div>
                     </td>
                     <td class="px-6 py-4">
-                        <a href="{% url 'orders:detail' order.id %}" 
-                           class="text-emerald-600 hover:text-emerald-800 font-medium">
-                            View
-                        </a>
+                        <div class="flex gap-2">
+                            <a href="{% url 'orders:detail' order.id %}" 
+                               class="text-emerald-600 hover:text-emerald-800 font-medium">
+                                View
+                            </a>
+                            {% if user.is_staff %}
+                                <a href="{% url 'admin_panel:order_update' order.id %}" 
+                                   class="text-blue-600 hover:text-blue-800 font-medium">
+                                    Update
+                                </a>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% empty %}

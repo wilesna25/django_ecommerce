@@ -5,6 +5,7 @@ Order models.
 from django.db import models
 from django.core.validators import MinValueValidator
 from django.conf import settings
+from django.utils import timezone
 from core.models import TimeStampedModel
 
 
@@ -92,6 +93,18 @@ class Order(TimeStampedModel):
     shipped_at = models.DateTimeField(null=True, blank=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
     
+    # Pending status tracking
+    pending_reason = models.TextField(
+        blank=True,
+        help_text="Explanation for why the order is in pending status"
+    )
+    pending_timestamp = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Timestamp when the order entered pending status"
+    )
+    
     # Admin notes
     notes = models.TextField(blank=True)
     staff_notes = models.TextField(blank=True)
@@ -112,6 +125,7 @@ class Order(TimeStampedModel):
             models.Index(fields=['status']),
             models.Index(fields=['payment_id']),
             models.Index(fields=['created_at']),
+            models.Index(fields=['pending_timestamp']),
         ]
     
     def __str__(self):
@@ -127,9 +141,20 @@ class Order(TimeStampedModel):
         return f"ORD-{timestamp[-8:]}-{random_part}"
     
     def save(self, *args, **kwargs):
-        """Generate order number on first save."""
+        """Generate order number on first save and track pending status."""
         if not self.order_number:
             self.order_number = self.generate_order_number()
+        
+        # Track pending status changes
+        if self.status == 'pending':
+            # If status is pending and we don't have a pending_timestamp, set it
+            if not self.pending_timestamp:
+                self.pending_timestamp = timezone.now()
+        else:
+            # If status is not pending, clear pending_timestamp (optional - you may want to keep history)
+            # For now, we'll keep the timestamp for historical tracking
+            pass
+        
         super().save(*args, **kwargs)
     
     @property

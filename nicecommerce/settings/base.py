@@ -15,7 +15,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # Initialize environment variables
 env = environ.Env(
     DEBUG=(bool, False),
-    SECURE_SSL_REDIS=(bool, False),
 )
 
 # Read .env file if it exists
@@ -54,6 +53,8 @@ INSTALLED_APPS = [
     'payments',
     'admin_panel',
     'ai_chat',
+    'inventory',
+    'financial_control',
 ]
 
 MIDDLEWARE = [
@@ -61,6 +62,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.locale.LocaleMiddleware',  # Must come after SessionMiddleware and before CommonMiddleware
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -69,6 +71,9 @@ MIDDLEWARE = [
     # Custom middleware
     'core.middleware.AuthenticationRequiredMiddleware',
     'core.middleware.AdminRequiredMiddleware',
+    # Optional: Uncomment to enable global rate limiting middleware
+    # Note: You can also use @rate_limit decorator on specific views for more granular control
+    # 'core.middleware.RateLimitMiddleware',
 ]
 
 ROOT_URLCONF = 'nicecommerce.urls'
@@ -84,7 +89,9 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'django.template.context_processors.i18n',  # Django's built-in i18n context processor
                 'cart.context_processors.cart',
+                'core.context_processors.language_info',  # Custom language info processor
             ],
         },
     },
@@ -134,9 +141,30 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.0/topics/i18n/
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es'  # Default language set to Spanish
+
+# Available languages for the application
+LANGUAGES = [
+    ('en', 'English'),
+    ('es', 'Spanish'),
+]
+
+# Location of translation files
+LOCALE_PATHS = [
+    BASE_DIR / 'locale',
+]
+
+# Language cookie settings
+LANGUAGE_COOKIE_NAME = 'django_language'
+LANGUAGE_COOKIE_AGE = 60 * 60 * 24 * 365  # 1 year
+LANGUAGE_COOKIE_PATH = '/'
+LANGUAGE_COOKIE_DOMAIN = None
+LANGUAGE_COOKIE_SAMESITE = 'Lax'
+LANGUAGE_COOKIE_SECURE = False  # Set to True in production with HTTPS
+
 TIME_ZONE = 'UTC'
 USE_I18N = True
+USE_L10N = True
 USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
@@ -173,6 +201,10 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 
 # Email configuration
+# Using Django's built-in SMTP backend (no cloud dependencies)
+# Supports any SMTP provider: Gmail, SendGrid, Mailgun, Outlook, etc.
+# For development: uses console backend (emails printed to console)
+# For production: uses SMTP backend (configure EMAIL_HOST, EMAIL_HOST_USER, etc.)
 EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
 EMAIL_HOST = env('EMAIL_HOST', default='localhost')
 EMAIL_PORT = env.int('EMAIL_PORT', default=587)
@@ -181,10 +213,21 @@ EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='noreply@nicecommerce.com')
 
+# Alternative: AWS SES (requires django-ses package and AWS credentials)
+# EMAIL_BACKEND = 'django_ses.SESBackend'
+# AWS_SES_REGION_NAME = 'us-east-1'
+# AWS_SES_REGION_ENDPOINT = 'email.us-east-1.amazonaws.com'
+# AWS_ACCESS_KEY_ID = env('AWS_ACCESS_KEY_ID', default='')
+# AWS_SECRET_ACCESS_KEY = env('AWS_SECRET_ACCESS_KEY', default='')
+
 # Site ID (for django.contrib.sites)
 SITE_ID = 1
 
 # Logging configuration
+# Ensure logs directory exists
+LOGS_DIR = BASE_DIR / 'logs'
+LOGS_DIR.mkdir(exist_ok=True)
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -205,7 +248,7 @@ LOGGING = {
         },
         'file': {
             'class': 'logging.FileHandler',
-            'filename': BASE_DIR / 'logs' / 'django.log',
+            'filename': LOGS_DIR / 'django.log',
             'formatter': 'verbose',
         },
     },
@@ -249,18 +292,55 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 CORS_ALLOW_CREDENTIALS = True
 
-# Cache configuration (Redis)
+# Cache configuration (Django built-in - optimized for single server)
+# Uses LocMemCache - fastest option for single server deployments
+# For production with multiple servers, use DatabaseCache (see production.py)
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-        'LOCATION': env('REDIS_URL', default='redis://localhost:6379/1'),
-        'OPTIONS': {
-            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
-        },
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'nicecommerce-cache',
         'KEY_PREFIX': 'nicecommerce',
-        'TIMEOUT': 300,
+        'TIMEOUT': 300,  # 5 minutes default timeout
+        'OPTIONS': {
+            'MAX_ENTRIES': 50000,  # Increased for startup growth (was 10000)
+            'CULL_FREQUENCY': 3,  # Remove 1/3 of entries when MAX_ENTRIES is reached
+        }
     }
 }
+
+# Cache timeouts for different content types (in seconds)
+CACHE_TIMEOUTS = {
+    'product_list': 300,      # 5 minutes - product listings
+    'product_detail': 600,     # 10 minutes - individual products
+    'category_list': 1800,     # 30 minutes - categories (rarely change)
+    'user_profile': 60,        # 1 minute - user profiles
+    'cart': 3600,              # 1 hour - cart data
+    'analytics': 3600,         # 1 hour - analytics data
+    'rate_limit': 60,          # 1 minute - rate limiting counters
+}
+
+# Alternative cache backends (uncomment to use):
+# 
+# Database Cache (for production with multiple servers):
+# Requires: python manage.py createcachetable
+# CACHES = {
+#     'default': {
+#         'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+#         'LOCATION': 'cache_table',
+#         'KEY_PREFIX': 'nicecommerce',
+#         'TIMEOUT': 300,
+#     }
+# }
+#
+# File-based Cache (simple, persistent, but slower):
+# CACHES = {
+#     'default': {
+#         'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+#         'LOCATION': BASE_DIR / 'cache',
+#         'KEY_PREFIX': 'nicecommerce',
+#         'TIMEOUT': 300,
+#     }
+# }
 
 # File Storage Configuration
 # Using Django's default local file storage (in-house solution)
@@ -280,9 +360,42 @@ GEMINI_API_KEY = env('GEMINI_API_KEY', default='')
 # Application URL
 APP_URL = env('APP_URL', default='http://localhost:8000')
 
-# Rate limiting
-RATELIMIT_ENABLE = True
-RATELIMIT_USE_CACHE = 'default'
+# Rate limiting configuration (optimized for startup)
+# Using Django's built-in cache - no external dependencies
+RATELIMIT_ENABLE = env.bool('RATELIMIT_ENABLE', default=True)
+
+# Global rate limits (applied by middleware if enabled)
+# These are moderate limits that protect against abuse while allowing growth
+RATELIMIT_REQUESTS_PER_MINUTE = env.int('RATELIMIT_REQUESTS_PER_MINUTE', default=120)  # 120/min = 2/sec
+RATELIMIT_REQUESTS_PER_HOUR = env.int('RATELIMIT_REQUESTS_PER_HOUR', default=2000)     # 2000/hour
+RATELIMIT_REQUESTS_PER_DAY = env.int('RATELIMIT_REQUESTS_PER_DAY', default=20000)      # 20000/day
+
+# Specific rate limits for different endpoint types
+RATELIMIT_LOGIN_ATTEMPTS = env.int('RATELIMIT_LOGIN_ATTEMPTS', default=5)              # 5 attempts
+RATELIMIT_LOGIN_PERIOD = env.int('RATELIMIT_LOGIN_PERIOD', default=900)               # 15 minutes
+RATELIMIT_SIGNUP_ATTEMPTS = env.int('RATELIMIT_SIGNUP_ATTEMPTS', default=5)            # 5 signups
+RATELIMIT_SIGNUP_PERIOD = env.int('RATELIMIT_SIGNUP_PERIOD', default=900)              # 15 minutes
+RATELIMIT_PASSWORD_RESET = env.int('RATELIMIT_PASSWORD_RESET', default=3)              # 3 requests
+RATELIMIT_PASSWORD_RESET_PERIOD = env.int('RATELIMIT_PASSWORD_RESET_PERIOD', default=3600)  # 1 hour
+RATELIMIT_CHECKOUT_ATTEMPTS = env.int('RATELIMIT_CHECKOUT_ATTEMPTS', default=10)       # 10 attempts
+RATELIMIT_CHECKOUT_PERIOD = env.int('RATELIMIT_CHECKOUT_PERIOD', default=60)           # 1 minute
+RATELIMIT_API_REQUESTS = env.int('RATELIMIT_API_REQUESTS', default=60)                # 60 requests
+RATELIMIT_API_PERIOD = env.int('RATELIMIT_API_PERIOD', default=60)                  # 1 minute
+RATELIMIT_PUBLIC_PAGES = env.int('RATELIMIT_PUBLIC_PAGES', default=100)                # 100 requests
+RATELIMIT_PUBLIC_PAGES_PERIOD = env.int('RATELIMIT_PUBLIC_PAGES_PERIOD', default=60)  # 1 minute
+
+# Rate limit patterns (regex patterns for URLs to rate limit, empty = all URLs)
+# Empty list means middleware applies to all URLs (except exempt patterns)
+RATELIMIT_PATTERNS = env.list('RATELIMIT_PATTERNS', default=[])
+
+# Rate limit exempt patterns (URLs that should not be rate limited)
+RATELIMIT_EXEMPT_PATTERNS = env.list('RATELIMIT_EXEMPT_PATTERNS', default=[
+    r'^/admin/',           # Django admin (has its own protection)
+    r'^/static/',          # Static files
+    r'^/media/',           # Media files
+    r'^/favicon\.ico',     # Favicon
+    r'^/robots\.txt',      # Robots.txt
+])
 
 # Low stock alert configuration
 LOW_STOCK_THRESHOLD = env.int('LOW_STOCK_THRESHOLD', default=10)

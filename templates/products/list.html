@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
+{% load i18n %}
+{% load i18n_extras %}
 
-{% block title %}Products - NiceCommerce{% endblock %}
+{% block title %}{% trans "Products" %} - NiceCommerce{% endblock %}
 
 {% block content %}
 <div class="container mx-auto px-4 py-8">
@@ -8,23 +10,23 @@
         <!-- Sidebar Filters -->
         <aside class="w-full md:w-64">
             <div class="bg-white p-6 rounded-lg shadow">
-                <h2 class="text-xl font-bold mb-4">Filters</h2>
+                <h2 class="text-xl font-bold mb-4">{% trans "Filters" %}</h2>
                 
                 <!-- Categories -->
                 <div class="mb-6">
-                    <h3 class="font-semibold mb-2">Category</h3>
+                    <h3 class="font-semibold mb-2">{% trans "Category" %}</h3>
                     <ul class="space-y-2">
                         <li>
                             <a href="{{ all_categories_url }}" 
                                class="text-gray-700 hover:text-blue-600 {% if not selected_category %}font-semibold{% endif %}">
-                                All Categories
+                                {% trans "All Categories" %}
                             </a>
                         </li>
                         {% for cat in category_list %}
                             <li>
                                 <a href="{{ cat.url }}" 
                                    class="text-gray-700 hover:text-blue-600 {% if selected_category == cat.slug %}font-semibold{% endif %}">
-                                    {{ cat.name }}
+                                    {{ cat.name|translate_category }}
                                 </a>
                             </li>
                         {% endfor %}
@@ -33,16 +35,16 @@
                 
                 <!-- Drops -->
                 <div class="mb-6">
-                    <h3 class="font-semibold mb-2">Special</h3>
+                    <h3 class="font-semibold mb-2">{% trans "Special" %}</h3>
                     <a href="{{ drops_url }}" 
                        class="text-gray-700 hover:text-blue-600 {% if is_drop %}font-semibold{% endif %}">
-                        {% if is_drop %}✓ Drops Only (click to clear){% else %}Drops Only{% endif %}
+                        {% if is_drop %}{% trans "✓ Drops Only (click to clear)" %}{% else %}{% trans "Drops Only" %}{% endif %}
                     </a>
                 </div>
                 
                 <!-- Sort -->
                 <div>
-                    <h3 class="font-semibold mb-2">Sort By</h3>
+                    <h3 class="font-semibold mb-2">{% trans "Sort By" %}</h3>
                     <form method="get" class="space-y-2">
                         {% if selected_category %}
                             <input type="hidden" name="category" value="{{ selected_category }}">
@@ -54,11 +56,11 @@
                             <input type="hidden" name="is_drop" value="true">
                         {% endif %}
                         <select name="ordering" onchange="this.form.submit()" class="w-full p-2 border rounded">
-                            <option value="-created_at" {% if current_ordering == '-created_at' %}selected{% endif %}>Newest</option>
-                            <option value="name" {% if current_ordering == 'name' %}selected{% endif %}>Name A-Z</option>
-                            <option value="-name" {% if current_ordering == '-name' %}selected{% endif %}>Name Z-A</option>
-                            <option value="price" {% if current_ordering == 'price' %}selected{% endif %}>Price: Low to High</option>
-                            <option value="-price" {% if current_ordering == '-price' %}selected{% endif %}>Price: High to Low</option>
+                            <option value="-created_at" {% if current_ordering == '-created_at' %}selected{% endif %}>{% trans "Newest" %}</option>
+                            <option value="name" {% if current_ordering == 'name' %}selected{% endif %}>{% trans "Name A-Z" %}</option>
+                            <option value="-name" {% if current_ordering == '-name' %}selected{% endif %}>{% trans "Name Z-A" %}</option>
+                            <option value="price" {% if current_ordering == 'price' %}selected{% endif %}>{% trans "Price: Low to High" %}</option>
+                            <option value="-price" {% if current_ordering == '-price' %}selected{% endif %}>{% trans "Price: High to Low" %}</option>
                         </select>
                     </form>
                 </div>
@@ -69,16 +71,16 @@
         <div class="flex-1">
             {% if search_query %}
                 <h1 class="text-2xl font-bold mb-6">
-                    Search Results for "{{ search_query }}"
+                    {% blocktrans %}Search Results for "{{ search_query }}"{% endblocktrans %}
                 </h1>
             {% elif selected_category %}
                 <h1 class="text-2xl font-bold mb-6">
                     {% for cat in categories %}{% if cat.slug == selected_category %}{{ cat.name }}{% endif %}{% endfor %}
                 </h1>
             {% elif is_drop %}
-                <h1 class="text-2xl font-bold mb-6">Drops</h1>
+                <h1 class="text-2xl font-bold mb-6">{% trans "Drops" %}</h1>
             {% else %}
-                <h1 class="text-2xl font-bold mb-6">All Products</h1>
+                <h1 class="text-2xl font-bold mb-6">{% trans "All Products" %}</h1>
             {% endif %}
             
             {% if products %}
@@ -96,30 +98,30 @@
                                 {% if pagination_query %}
                                     <a href="?{{ pagination_query }}&page={{ page_obj.previous_page_number }}" 
                                        class="px-4 py-2 border rounded hover:bg-gray-100">
-                                        Previous
+                                        {% trans "Previous" %}
                                     </a>
                                 {% else %}
                                     <a href="?page={{ page_obj.previous_page_number }}" 
                                        class="px-4 py-2 border rounded hover:bg-gray-100">
-                                        Previous
+                                        {% trans "Previous" %}
                                     </a>
                                 {% endif %}
                             {% endif %}
                             
                             <span class="px-4 py-2">
-                                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                                {% blocktrans with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktrans %}
                             </span>
                             
                             {% if page_obj.has_next %}
                                 {% if pagination_query %}
                                     <a href="?{{ pagination_query }}&page={{ page_obj.next_page_number }}" 
                                        class="px-4 py-2 border rounded hover:bg-gray-100">
-                                        Next
+                                        {% trans "Next" %}
                                     </a>
                                 {% else %}
                                     <a href="?page={{ page_obj.next_page_number }}" 
                                        class="px-4 py-2 border rounded hover:bg-gray-100">
-                                        Next
+                                        {% trans "Next" %}
                                     </a>
                                 {% endif %}
                             {% endif %}
@@ -133,11 +135,11 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                         </svg>
                     </div>
-                    <h2 class="text-2xl font-bold mb-2 text-gray-900">No products found</h2>
-                    <p class="text-gray-600 mb-6">{% if search_query %}Try adjusting your search terms{% else %}Check back later for new products{% endif %}</p>
+                    <h2 class="text-2xl font-bold mb-2 text-gray-900">{% trans "No products found" %}</h2>
+                    <p class="text-gray-600 mb-6">{% if search_query %}{% trans "Try adjusting your search terms" %}{% else %}{% trans "Check back later for new products" %}{% endif %}</p>
                     {% if search_query %}
                         <a href="{% url 'products:list' %}" class="btn btn-primary inline-block px-6 py-3">
-                            View all products
+                            {% trans "View all products" %}
                         </a>
                     {% endif %}
                 </div>

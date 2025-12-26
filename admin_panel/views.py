@@ -9,6 +9,7 @@ from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_http_methods
 from django.db.models import Q, Sum, Count, Avg, F, DecimalField
 from django.db.models.functions import TruncDate, TruncMonth
+from django.db import transaction
 from django.utils import timezone
 from django.core.paginator import Paginator
 from django.conf import settings
@@ -22,6 +23,15 @@ from accounts.models import User
 from .models import ActivityLog, LowStockAlert, AnalyticsCache
 from .utils import log_activity, check_low_stock, send_low_stock_notification
 from .forms import AdminUserCreateForm, CustomerUserCreateForm, UserUpdateForm
+from orders.forms import OrderStatusUpdateForm
+from orders.services import OrderService
+
+# Financial Control imports
+try:
+    from financial_control.models import Expenditure, CapitalInvestment, CostCategory, Currency
+    FINANCIAL_CONTROL_AVAILABLE = True
+except ImportError:
+    FINANCIAL_CONTROL_AVAILABLE = False
 
 
 @login_required
@@ -161,51 +171,99 @@ def products_list(request):
 @staff_required
 @require_http_methods(["POST"])
 def product_quick_add(request):
-    """Quick add product via AJAX."""
+    """
+    Quick add product via AJAX with image upload support.
+    
+    Accepts multipart/form-data with the following fields:
+    - name (required): Product name
+    - category_id (required): Category ID
+    - price (required): Product price
+    - stock_level (optional): Initial stock level (default: 0)
+    - description (optional): Product description
+    - is_published (optional): Boolean, whether to publish immediately
+    - image (optional): Product image file
+    """
     
     try:
-        data = json.loads(request.body)
+        # Handle both JSON (for backward compatibility) and FormData
+        if request.content_type == 'application/json':
+            data = json.loads(request.body)
+            name = data.get('name')
+            category_id = data.get('category_id')
+            price = data.get('price')
+            stock_level = data.get('stock_level', 0)
+            description = data.get('description', '')
+            is_published = data.get('is_published', True)
+            image_file = None
+        else:
+            # Handle multipart/form-data
+            name = request.POST.get('name')
+            category_id = request.POST.get('category_id')
+            price = request.POST.get('price')
+            stock_level = int(request.POST.get('stock_level', 0) or 0)
+            description = request.POST.get('description', '')
+            is_published = request.POST.get('is_published') == 'on'
+            image_file = request.FILES.get('image')
         
         # Validate required fields
-        name = data.get('name')
-        category_id = data.get('category_id')
-        price = data.get('price')
-        stock_level = data.get('stock_level', 0)
-        
         if not all([name, category_id, price]):
-            return JsonResponse({'error': 'Missing required fields'}, status=400)
+            return JsonResponse({'error': 'Missing required fields: name, category_id, and price are required'}, status=400)
+        
+        try:
+            price = float(price)
+            if price < 0:
+                return JsonResponse({'error': 'Price must be a positive number'}, status=400)
+        except (ValueError, TypeError):
+            return JsonResponse({'error': 'Invalid price format'}, status=400)
         
         category = get_object_or_404(Category, id=category_id)
         
-        # Create product
-        product = Product.objects.create(
-            name=name,
-            slug=name.lower().replace(' ', '-'),
-            description=data.get('description', ''),
-            price=price,
-            category=category,
-            sizes={'M': stock_level},  # Default size
-            is_active=data.get('is_published', True)
-        )
+        # Generate unique slug
+        from django.utils.text import slugify
+        base_slug = slugify(name)
+        slug = base_slug
+        counter = 1
+        while Product.objects.filter(slug=slug).exists():
+            slug = f"{base_slug}-{counter}"
+            counter += 1
         
-        # Log activity
-        log_activity(
-            user=request.user,
-            activity_type='product_created',
-            title=f'Product Created: {product.name}',
-            description=f'Product {product.name} was created via quick add',
-            object_type='Product',
-            object_id=product.id,
-            new_values={
-                'name': product.name,
-                'price': str(product.price),
-                'category': category.name,
-                'stock': stock_level
-            }
-        )
-        
-        # Check low stock
-        check_low_stock(product)
+        # Use transaction to ensure atomicity - product creation and image processing happen atomically
+        with transaction.atomic():
+            # Create product with initial stock
+            product = Product.objects.create(
+                name=name,
+                slug=slug,
+                description=description,
+                price=price,
+                category=category,
+                sizes={'M': stock_level},  # Default size
+                is_active=is_published
+            )
+            
+            # Process image if provided (within transaction)
+            if image_file:
+                from .utils import process_product_image
+                process_product_image(product, image_file)
+            
+            # Log activity (within transaction)
+            log_activity(
+                user=request.user,
+                activity_type='product_created',
+                title=f'Product Created: {product.name}',
+                description=f'Product {product.name} was created via quick add',
+                object_type='Product',
+                object_id=product.id,
+                new_values={
+                    'name': product.name,
+                    'price': str(product.price),
+                    'category': category.name,
+                    'stock': stock_level,
+                    'has_image': bool(image_file)
+                }
+            )
+            
+            # Check low stock (within transaction)
+            check_low_stock(product)
         
         return JsonResponse({
             'success': True,
@@ -216,10 +274,14 @@ def product_quick_add(request):
                 'category': category.name,
                 'stock': product.total_stock,
                 'is_active': product.is_active,
+                'has_image': bool(image_file)
             }
         })
         
     except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.exception("Error in product_quick_add")
         return JsonResponse({'error': str(e)}, status=400)
 
 
@@ -251,7 +313,10 @@ def product_inline_update(request, product_id):
             # Update default size stock
             if 'M' in product.sizes:
                 old_values['stock'] = product.sizes['M']
-                product.sizes['M'] = int(value)
+                # Create a new dictionary to ensure Django detects the change in JSONField
+                new_sizes = dict(product.sizes)
+                new_sizes['M'] = int(value)
+                product.sizes = new_sizes
                 new_values['stock'] = int(value)
         elif field == 'is_active':
             old_values['is_active'] = product.is_active
@@ -359,6 +424,51 @@ def orders_list(request):
     }
     
     return render(request, 'admin_panel/orders.html', context)
+
+
+@login_required
+@staff_required
+@require_http_methods(["GET", "POST"])
+def order_update(request, order_id):
+    """Update order status with pending reason."""
+    order = get_object_or_404(Order, id=order_id)
+    
+    if request.method == 'POST':
+        form = OrderStatusUpdateForm(request.POST, instance=order)
+        if form.is_valid():
+            old_status = order.status
+            new_status = form.cleaned_data['status']
+            pending_reason = form.cleaned_data.get('pending_reason', '').strip()
+            tracking_number = form.cleaned_data.get('tracking_number', '').strip()
+            
+            # Update order status using service
+            OrderService.update_order_status(
+                order=order,
+                new_status=new_status,
+                tracking_number=tracking_number if tracking_number else None,
+                pending_reason=pending_reason if pending_reason else None
+            )
+            
+            # Log activity
+            log_activity(
+                user=request.user,
+                activity_type='order_status_update',
+                title=f'Order {order.order_number} status updated',
+                description=f'Status changed from {old_status} to {new_status}',
+                related_object=order
+            )
+            
+            messages.success(request, f'Order {order.order_number} status updated successfully.')
+            return redirect('admin_panel:orders')
+    else:
+        form = OrderStatusUpdateForm(instance=order)
+    
+    context = {
+        'order': order,
+        'form': form,
+    }
+    
+    return render(request, 'admin_panel/order_update.html', context)
 
 
 @login_required
@@ -821,4 +931,400 @@ def user_toggle_active(request, user_id):
         'is_active': user.is_active,
         'message': f'User {user.email} is now {"active" if user.is_active else "inactive"}'
     })
+
+
+# ============================================================================
+# Financial Control Views
+# ============================================================================
+
+@login_required
+@staff_required
+def financial_control_dashboard(request):
+    """Financial Control Dashboard - Overview."""
+    if not FINANCIAL_CONTROL_AVAILABLE:
+        messages.error(request, 'Financial Control module is not available.')
+        return redirect('admin_panel:dashboard')
+    
+    from decimal import Decimal
+    from datetime import timedelta
+    
+    today = timezone.now().date()
+    this_month_start = today.replace(day=1)
+    last_month_start = (this_month_start - timedelta(days=1)).replace(day=1)
+    last_month_end = this_month_start - timedelta(days=1)
+    
+    # Expenditure stats
+    expenditures_this_month = Expenditure.objects.filter(
+        expense_date__gte=this_month_start,
+        status__in=['approved', 'paid']
+    )
+    total_expenditures = expenditures_this_month.aggregate(
+        total=Sum('total_amount')
+    )['total'] or Decimal('0.00')
+    expenditure_count = expenditures_this_month.count()
+    
+    # Investment stats
+    investments_this_month = CapitalInvestment.objects.filter(
+        investment_date__gte=this_month_start,
+        status__in=['approved', 'completed']
+    )
+    total_investments = investments_this_month.aggregate(
+        total=Sum('total_cost')
+    )['total'] or Decimal('0.00')
+    investment_count = investments_this_month.count()
+    
+    # Recent expenditures
+    recent_expenditures = Expenditure.objects.select_related(
+        'category', 'currency', 'created_by'
+    ).order_by('-created_at')[:10]
+    
+    # Recent investments
+    recent_investments = CapitalInvestment.objects.select_related(
+        'category', 'currency', 'created_by'
+    ).order_by('-created_at')[:10]
+    
+    # Calculate total financial activity
+    total_financial_activity = total_expenditures + total_investments
+    
+    context = {
+        'total_expenditures': total_expenditures,
+        'expenditure_count': expenditure_count,
+        'total_investments': total_investments,
+        'investment_count': investment_count,
+        'total_financial_activity': total_financial_activity,
+        'recent_expenditures': recent_expenditures,
+        'recent_investments': recent_investments,
+    }
+    
+    return render(request, 'admin_panel/financial_control/dashboard.html', context)
+
+
+@login_required
+@staff_required
+def expenditures_list(request):
+    """List all expenditures."""
+    if not FINANCIAL_CONTROL_AVAILABLE:
+        messages.error(request, 'Financial Control module is not available.')
+        return redirect('admin_panel:dashboard')
+    
+    expenditures = Expenditure.objects.select_related(
+        'category', 'currency', 'created_by', 'approved_by'
+    ).all()
+    
+    # Search
+    search_query = request.GET.get('search', '')
+    if search_query:
+        expenditures = expenditures.filter(
+            Q(reference_number__icontains=search_query) |
+            Q(description__icontains=search_query) |
+            Q(vendor__icontains=search_query) |
+            Q(invoice_number__icontains=search_query)
+        )
+    
+    # Filter by status
+    status_filter = request.GET.get('status', '')
+    if status_filter:
+        expenditures = expenditures.filter(status=status_filter)
+    
+    # Filter by category
+    category_filter = request.GET.get('category', '')
+    if category_filter:
+        expenditures = expenditures.filter(category_id=category_filter)
+    
+    # Filter by department
+    department_filter = request.GET.get('department', '')
+    if department_filter:
+        expenditures = expenditures.filter(department=department_filter)
+    
+    # Date range filter
+    date_from = request.GET.get('date_from', '')
+    date_to = request.GET.get('date_to', '')
+    if date_from:
+        expenditures = expenditures.filter(expense_date__gte=date_from)
+    if date_to:
+        expenditures = expenditures.filter(expense_date__lte=date_to)
+    
+    # Pagination
+    paginator = Paginator(expenditures, 25)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+    
+    # Get filter options
+    categories = CostCategory.objects.filter(is_active=True).order_by('name')
+    departments = Expenditure.objects.exclude(
+        department=''
+    ).values_list('department', flat=True).distinct().order_by('department')
+    
+    context = {
+        'expenditures': page_obj,
+        'search_query': search_query,
+        'status_filter': status_filter,
+        'category_filter': category_filter,
+        'department_filter': department_filter,
+        'date_from': date_from,
+        'date_to': date_to,
+        'categories': categories,
+        'departments': departments,
+        'status_choices': Expenditure.STATUS_CHOICES,
+    }
+    
+    return render(request, 'admin_panel/financial_control/expenditures.html', context)
+
+
+@login_required
+@admin_required
+def investments_list(request):
+    """List all capital investments (admin only)."""
+    if not FINANCIAL_CONTROL_AVAILABLE:
+        messages.error(request, 'Financial Control module is not available.')
+        return redirect('admin_panel:dashboard')
+    
+    investments = CapitalInvestment.objects.select_related(
+        'category', 'currency', 'created_by', 'approved_by'
+    ).all()
+    
+    # Search
+    search_query = request.GET.get('search', '')
+    if search_query:
+        investments = investments.filter(
+            Q(reference_number__icontains=search_query) |
+            Q(name__icontains=search_query) |
+            Q(description__icontains=search_query) |
+            Q(vendor__icontains=search_query)
+        )
+    
+    # Filter by status
+    status_filter = request.GET.get('status', '')
+    if status_filter:
+        investments = investments.filter(status=status_filter)
+    
+    # Filter by category
+    category_filter = request.GET.get('category', '')
+    if category_filter:
+        investments = investments.filter(category_id=category_filter)
+    
+    # Pagination
+    paginator = Paginator(investments, 25)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+    
+    # Get filter options
+    categories = CostCategory.objects.filter(is_active=True).order_by('name')
+    
+    context = {
+        'investments': page_obj,
+        'search_query': search_query,
+        'status_filter': status_filter,
+        'category_filter': category_filter,
+        'categories': categories,
+        'status_choices': CapitalInvestment.STATUS_CHOICES,
+    }
+    
+    return render(request, 'admin_panel/financial_control/investments.html', context)
+
+
+@login_required
+@staff_required
+def expenditure_add(request):
+    """Add a new expenditure."""
+    if not FINANCIAL_CONTROL_AVAILABLE:
+        messages.error(request, 'Financial Control module is not available.')
+        return redirect('admin_panel:dashboard')
+    
+    from admin_panel.forms import ExpenditureForm
+    
+    if request.method == 'POST':
+        form = ExpenditureForm(request.POST)
+        if form.is_valid():
+            expenditure = form.save(commit=False)
+            expenditure.created_by = request.user
+            expenditure.save()
+            
+            # Log activity
+            log_activity(
+                user=request.user,
+                activity_type='expenditure_created',
+                title=f'Expenditure Created: {expenditure.reference_number}',
+                description=f'Expenditure {expenditure.reference_number} was created',
+                object_type='Expenditure',
+                object_id=expenditure.id,
+                new_values={
+                    'reference_number': expenditure.reference_number,
+                    'amount': str(expenditure.amount),
+                    'total_amount': str(expenditure.total_amount),
+                    'status': expenditure.status
+                }
+            )
+            
+            messages.success(request, f'Expenditure {expenditure.reference_number} created successfully.')
+            return redirect('admin_panel:financial_control_expenditures')
+    else:
+        form = ExpenditureForm()
+    
+    context = {
+        'form': form,
+        'form_title': 'Add Expenditure',
+        'back_url': 'admin_panel:financial_control_expenditures',
+    }
+    
+    return render(request, 'admin_panel/financial_control/expenditure_form.html', context)
+
+
+@login_required
+@staff_required
+def expenditure_edit(request, expenditure_id):
+    """Edit an expenditure."""
+    if not FINANCIAL_CONTROL_AVAILABLE:
+        messages.error(request, 'Financial Control module is not available.')
+        return redirect('admin_panel:dashboard')
+    
+    from admin_panel.forms import ExpenditureForm
+    
+    expenditure = get_object_or_404(Expenditure, id=expenditure_id)
+    
+    # Check if period is closed
+    if expenditure.is_closed:
+        messages.error(request, 'Cannot edit expenditure in a closed financial period.')
+        return redirect('admin_panel:financial_control_expenditures')
+    
+    if request.method == 'POST':
+        form = ExpenditureForm(request.POST, instance=expenditure)
+        if form.is_valid():
+            old_status = expenditure.status
+            expenditure = form.save()
+            
+            # Handle approval
+            if expenditure.status == 'approved' and not expenditure.approved_by:
+                expenditure.approved_by = request.user
+                expenditure.approved_at = timezone.now()
+                expenditure.save()
+            
+            # Log activity
+            log_activity(
+                user=request.user,
+                activity_type='expenditure_updated',
+                title=f'Expenditure Updated: {expenditure.reference_number}',
+                description=f'Expenditure {expenditure.reference_number} was updated',
+                object_type='Expenditure',
+                object_id=expenditure.id,
+                old_values={'status': old_status},
+                new_values={'status': expenditure.status}
+            )
+            
+            messages.success(request, f'Expenditure {expenditure.reference_number} updated successfully.')
+            return redirect('admin_panel:financial_control_expenditures')
+    else:
+        form = ExpenditureForm(instance=expenditure)
+    
+    context = {
+        'form': form,
+        'expenditure': expenditure,
+        'form_title': f'Edit Expenditure: {expenditure.reference_number}',
+        'back_url': 'admin_panel:financial_control_expenditures',
+    }
+    
+    return render(request, 'admin_panel/financial_control/expenditure_form.html', context)
+
+
+@login_required
+@admin_required
+def investment_add(request):
+    """Add a new capital investment."""
+    if not FINANCIAL_CONTROL_AVAILABLE:
+        messages.error(request, 'Financial Control module is not available.')
+        return redirect('admin_panel:dashboard')
+    
+    from admin_panel.forms import CapitalInvestmentForm
+    
+    if request.method == 'POST':
+        form = CapitalInvestmentForm(request.POST)
+        if form.is_valid():
+            investment = form.save(commit=False)
+            investment.created_by = request.user
+            investment.save()
+            
+            # Log activity
+            log_activity(
+                user=request.user,
+                activity_type='investment_created',
+                title=f'Investment Created: {investment.reference_number}',
+                description=f'Investment {investment.reference_number} was created',
+                object_type='CapitalInvestment',
+                object_id=investment.id,
+                new_values={
+                    'reference_number': investment.reference_number,
+                    'initial_cost': str(investment.initial_cost),
+                    'total_cost': str(investment.total_cost),
+                    'status': investment.status
+                }
+            )
+            
+            messages.success(request, f'Investment {investment.reference_number} created successfully.')
+            return redirect('admin_panel:financial_control_investments')
+    else:
+        form = CapitalInvestmentForm()
+    
+    context = {
+        'form': form,
+        'form_title': 'Add Capital Investment',
+        'back_url': 'admin_panel:financial_control_investments',
+    }
+    
+    return render(request, 'admin_panel/financial_control/investment_form.html', context)
+
+
+@login_required
+@admin_required
+def investment_edit(request, investment_id):
+    """Edit a capital investment."""
+    if not FINANCIAL_CONTROL_AVAILABLE:
+        messages.error(request, 'Financial Control module is not available.')
+        return redirect('admin_panel:dashboard')
+    
+    from admin_panel.forms import CapitalInvestmentForm
+    
+    investment = get_object_or_404(CapitalInvestment, id=investment_id)
+    
+    # Check if period is closed
+    if investment.is_closed:
+        messages.error(request, 'Cannot edit investment in a closed financial period.')
+        return redirect('admin_panel:financial_control_investments')
+    
+    if request.method == 'POST':
+        form = CapitalInvestmentForm(request.POST, instance=investment)
+        if form.is_valid():
+            old_status = investment.status
+            investment = form.save()
+            
+            # Handle approval
+            if investment.status == 'approved' and not investment.approved_by:
+                investment.approved_by = request.user
+                investment.approved_at = timezone.now()
+                investment.save()
+            
+            # Log activity
+            log_activity(
+                user=request.user,
+                activity_type='investment_updated',
+                title=f'Investment Updated: {investment.reference_number}',
+                description=f'Investment {investment.reference_number} was updated',
+                object_type='CapitalInvestment',
+                object_id=investment.id,
+                old_values={'status': old_status},
+                new_values={'status': investment.status}
+            )
+            
+            messages.success(request, f'Investment {investment.reference_number} updated successfully.')
+            return redirect('admin_panel:financial_control_investments')
+    else:
+        form = CapitalInvestmentForm(instance=investment)
+    
+    context = {
+        'form': form,
+        'investment': investment,
+        'form_title': f'Edit Investment: {investment.reference_number}',
+        'back_url': 'admin_panel:financial_control_investments',
+    }
+    
+    return render(request, 'admin_panel/financial_control/investment_form.html', context)
 

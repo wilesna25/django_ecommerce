@@ -10,10 +10,12 @@ from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
 from django.db import transaction
 from django.conf import settings
+from decimal import Decimal
 import json
 import logging
 
-from .services import MercadoPagoService
+from .services import MercadoPagoService, PaymentConfigurationError, PaymentServiceError
+from .validators import PaymentConfigurationValidator
 from .models import Payment, WebhookLog
 from orders.models import Order
 from orders.services import OrderService
@@ -22,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 @login_required
-@require_http_methods(["POST"])
+@require_http_methods(["GET", "POST"])
 def create_payment_preference(request, order_id):
     """Create MercadoPago payment preference for an order."""
     order = get_object_or_404(Order, id=order_id, user=request.user)
@@ -32,9 +34,34 @@ def create_payment_preference(request, order_id):
         messages.info(request, 'This order is already paid.')
         return redirect('orders:detail', order_id=order.id)
     
+    # Validate order has items
+    if not order.items or len(order.items) == 0:
+        messages.error(request, 'Order has no items. Cannot process payment.')
+        logger.warning(f"Order {order.order_number} has no items")
+        return redirect('orders:detail', order_id=order.id)
+    
     try:
-        service = MercadoPagoService()
+        # Check if payment service is configured using validator
+        validator = PaymentConfigurationValidator()
+        if not validator.is_configured():
+            error_details = validator.get_configuration_status()
+            error_msg = (
+                'Payment service is not configured. '
+                'Please contact support or try again later.'
+            )
+            messages.error(request, error_msg)
+            logger.error(
+                f"Payment service not configured. Errors: {error_details.get('errors')}"
+            )
+            return redirect('orders:detail', order_id=order.id)
+        
+        # Initialize payment service (will validate configuration)
+        service = MercadoPagoService(validate_config=True)
         base_url = settings.APP_URL
+        
+        if not base_url:
+            logger.warning("APP_URL not configured, using request.build_absolute_uri")
+            base_url = request.build_absolute_uri('/')[:-1]  # Remove trailing slash
         
         # Create preference
         preference = service.create_preference(
@@ -53,11 +80,47 @@ def create_payment_preference(request, order_id):
             return redirect(init_point)
         else:
             messages.error(request, 'Error creating payment. Please try again.')
+            logger.error(f"Preference created but no init_point: {preference}")
             return redirect('orders:detail', order_id=order.id)
             
+    except PaymentConfigurationError as e:
+        # Configuration errors - payment service not properly configured
+        error_msg = str(e)
+        logger.error(f"Payment configuration error: {error_msg}")
+        messages.error(
+            request,
+            'Payment service is not configured. Please contact support.'
+        )
+        return redirect('orders:detail', order_id=order.id)
+    except PaymentServiceError as e:
+        # Payment service errors
+        error_msg = str(e)
+        logger.error(
+            f"Payment service error for order {order.order_number}: {error_msg}",
+            exc_info=True
+        )
+        messages.error(
+            request,
+            'Error processing payment. Please try again or contact support if the problem persists.'
+        )
+        return redirect('orders:detail', order_id=order.id)
+    except ValueError as e:
+        # Input validation errors
+        error_msg = str(e)
+        logger.error(f"Validation error creating payment preference: {error_msg}")
+        messages.error(request, f'Invalid request: {error_msg}')
+        return redirect('orders:detail', order_id=order.id)
     except Exception as e:
-        logger.error(f"Error creating payment preference: {str(e)}")
-        messages.error(request, 'Error processing payment. Please contact support.')
+        # Unexpected errors
+        error_msg = str(e)
+        logger.error(
+            f"Unexpected error creating payment preference for order {order.order_number}: {error_msg}",
+            exc_info=True
+        )
+        messages.error(
+            request,
+            'An unexpected error occurred. Please try again or contact support if the problem persists.'
+        )
         return redirect('orders:detail', order_id=order.id)
 
 

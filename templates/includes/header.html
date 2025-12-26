@@ -1,3 +1,4 @@
+{% load i18n %}
 <header class="bg-white shadow-sm sticky top-0 z-50">
     <nav class="container mx-auto px-4 py-4">
         <div class="flex items-center justify-between">
@@ -13,7 +14,7 @@
                         type="text"
                         name="search"
                         value="{{ request.GET.search }}"
-                        placeholder="Search products..."
+                        placeholder="{% trans 'Search products...' %}"
                         class="flex-1 px-4 py-2 border border-gray-300 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                         aria-label="Search products"
                     >
@@ -31,8 +32,51 @@
             
             <!-- Desktop Navigation -->
             <div class="hidden md:flex items-center space-x-6">
+                <!-- Language Switcher -->
+                <div class="relative" id="language-switcher-container">
+                    <button 
+                        id="language-switcher-button"
+                        onclick="toggleLanguageMenu()"
+                        class="flex items-center space-x-1 text-gray-700 hover:text-blue-600 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded px-2 py-1"
+                        aria-label="{% trans 'Change language' %}"
+                        aria-expanded="false"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path>
+                        </svg>
+                        <span class="text-sm font-medium uppercase">{{ current_language }}</span>
+                        <svg id="language-menu-arrow" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+                    
+                    <div 
+                        id="language-menu-dropdown"
+                        class="hidden absolute right-0 mt-2 w-40 bg-white rounded-md shadow-lg py-1 border border-gray-200 z-50"
+                    >
+                        {% for lang in available_languages %}
+                            <form method="post" action="{% url 'set_language' %}" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="language" value="{{ lang.code }}">
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button 
+                                    type="submit"
+                                    class="w-full text-left px-4 py-2 text-gray-700 hover:bg-gray-100 transition-colors {% if lang.active %}bg-blue-50 font-semibold text-blue-700{% endif %} flex items-center space-x-2"
+                                >
+                                    <span>{{ lang.native_name }}</span>
+                                    {% if lang.active %}
+                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                                        </svg>
+                                    {% endif %}
+                                </button>
+                            </form>
+                        {% endfor %}
+                    </div>
+                </div>
+                
                 <a href="{% url 'products:list' %}" class="text-gray-700 hover:text-blue-600 font-medium transition-colors">
-                    Shop
+                    {% trans "Shop" %}
                 </a>
                 
                 {% if user.is_authenticated %}
@@ -55,7 +99,7 @@
                             onclick="toggleUserMenu()"
                             class="text-gray-700 hover:text-blue-600 flex items-center transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 rounded"
                             aria-expanded="false"
-                            aria-label="User menu"
+                            aria-label="{% trans 'User menu' %}"
                         >
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
@@ -71,31 +115,31 @@
                             class="hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 border border-gray-200 z-50"
                         >
                             <a href="{% url 'accounts:profile' %}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 transition-colors">
-                                Profile
+                                {% trans "Profile" %}
                             </a>
                             <a href="{% url 'orders:history' %}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 transition-colors">
-                                Orders
+                                {% trans "Orders" %}
                             </a>
                             {% if user.is_staff %}
                                 <a href="{% url 'admin_panel:dashboard' %}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 transition-colors">
-                                    Admin Panel
+                                    {% trans "Admin Panel" %}
                                 </a>
                             {% endif %}
                             <div class="border-t border-gray-100 my-1"></div>
                             <form method="post" action="{% url 'accounts:logout' %}">
                                 {% csrf_token %}
                                 <button type="submit" class="w-full text-left px-4 py-2 text-gray-700 hover:bg-gray-100 transition-colors">
-                                    Logout
+                                    {% trans "Logout" %}
                                 </button>
                             </form>
                         </div>
                     </div>
                 {% else %}
                     <a href="{% url 'accounts:login' %}" class="text-gray-700 hover:text-blue-600 font-medium transition-colors">
-                        Login
+                        {% trans "Login" %}
                     </a>
                     <a href="{% url 'accounts:signup' %}" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
-                        Sign Up
+                        {% trans "Sign Up" %}
                     </a>
                 {% endif %}
             </div>
@@ -139,7 +183,7 @@
                         type="text"
                         name="search"
                         value="{{ request.GET.search }}"
-                        placeholder="Search products..."
+                        placeholder="{% trans 'Search products...' %}"
                         class="flex-1 px-4 py-2 border border-gray-300 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                     <button
@@ -153,36 +197,58 @@
                 </div>
             </form>
             
+            <!-- Mobile Language Switcher -->
+            <div class="mt-4 pb-4 border-b border-gray-200">
+                <div class="flex items-center justify-between px-4 py-2">
+                    <span class="text-sm font-medium text-gray-700">{% trans "Language" %}</span>
+                    <div class="flex space-x-2">
+                        {% for lang in available_languages %}
+                            <form method="post" action="{% url 'set_language' %}" class="inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="language" value="{{ lang.code }}">
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button 
+                                    type="submit"
+                                    class="px-3 py-1 text-sm rounded-lg transition-colors {% if lang.active %}bg-blue-600 text-white font-semibold{% else %}bg-gray-100 text-gray-700 hover:bg-gray-200{% endif %}"
+                                >
+                                    {{ lang.native_name }}
+                                </button>
+                            </form>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            
             <!-- Mobile Navigation Links -->
             <div class="mt-4 space-y-2">
                 <a href="{% url 'products:list' %}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                    Shop
+                    {% trans "Shop" %}
                 </a>
                 
                 {% if user.is_authenticated %}
                     <a href="{% url 'accounts:profile' %}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                        Profile
+                        {% trans "Profile" %}
                     </a>
                     <a href="{% url 'orders:history' %}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                        Orders
+                        {% trans "Orders" %}
                     </a>
                     {% if user.is_staff %}
                         <a href="{% url 'admin_panel:dashboard' %}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                            Admin Panel
+                            {% trans "Admin Panel" %}
                         </a>
                     {% endif %}
                     <form method="post" action="{% url 'accounts:logout' %}">
                         {% csrf_token %}
                         <button type="submit" class="w-full text-left px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                            Logout
+                            {% trans "Logout" %}
                         </button>
                     </form>
                 {% else %}
                     <a href="{% url 'accounts:login' %}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                        Login
+                        {% trans "Login" %}
                     </a>
                     <a href="{% url 'accounts:signup' %}" class="block px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-center transition-colors">
-                        Sign Up
+                        {% trans "Sign Up" %}
                     </a>
                 {% endif %}
             </div>
@@ -191,6 +257,41 @@
 </header>
 
 <script>
+// Language menu toggle
+function toggleLanguageMenu() {
+    const dropdown = document.getElementById('language-menu-dropdown');
+    const button = document.getElementById('language-switcher-button');
+    const arrow = document.getElementById('language-menu-arrow');
+    
+    if (dropdown && button) {
+        const isHidden = dropdown.classList.contains('hidden');
+        
+        if (isHidden) {
+            dropdown.classList.remove('hidden');
+            button.setAttribute('aria-expanded', 'true');
+            if (arrow) arrow.style.transform = 'rotate(180deg)';
+        } else {
+            dropdown.classList.add('hidden');
+            button.setAttribute('aria-expanded', 'false');
+            if (arrow) arrow.style.transform = 'rotate(0deg)';
+        }
+    }
+}
+
+// Close language menu when clicking outside
+document.addEventListener('click', function(event) {
+    const container = document.getElementById('language-switcher-container');
+    const dropdown = document.getElementById('language-menu-dropdown');
+    const button = document.getElementById('language-switcher-button');
+    
+    if (container && dropdown && !container.contains(event.target)) {
+        dropdown.classList.add('hidden');
+        if (button) button.setAttribute('aria-expanded', 'false');
+        const arrow = document.getElementById('language-menu-arrow');
+        if (arrow) arrow.style.transform = 'rotate(0deg)';
+    }
+});
+
 // Mobile menu toggle
 document.addEventListener('DOMContentLoaded', function() {
     const menuButton = document.getElementById('mobile-menu-button');

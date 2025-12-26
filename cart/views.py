@@ -10,17 +10,22 @@ from django.contrib import messages
 from django.db import transaction
 
 from .models import Cart
+from .services import CartService
 from products.models import Product
 
 
 def get_or_create_cart(request):
-    """Helper to get or create cart for user or session."""
+    """
+    Helper to get or create cart for user or session.
+    
+    This function uses CartService for consistency across the application.
+    """
     if request.user.is_authenticated:
-        cart, _ = Cart.objects.get_or_create(user=request.user)
+        cart = CartService.get_or_create_user_cart(request.user)
     else:
         if not request.session.session_key:
             request.session.create()
-        cart, _ = Cart.objects.get_or_create(session_key=request.session.session_key)
+        cart = CartService.get_or_create_session_cart(request.session.session_key)
     return cart
 
 

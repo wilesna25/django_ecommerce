@@ -14,6 +14,8 @@ from urllib.parse import urlencode
 from .models import Product, Category, Waitlist
 from .forms import ProductSearchForm
 from cart.models import Cart
+from core.decorators import rate_limit_by_ip
+from django.conf import settings
 
 
 class ProductListView(ListView):
@@ -23,6 +25,16 @@ class ProductListView(ListView):
     template_name = 'products/list.html'
     context_object_name = 'products'
     paginate_by = 20
+    
+    @classmethod
+    def as_view(cls, **initkwargs):
+        """Apply rate limiting to the view."""
+        view = super().as_view(**initkwargs)
+        return rate_limit_by_ip(
+            requests=getattr(settings, 'RATELIMIT_PUBLIC_PAGES', 100),
+            period=getattr(settings, 'RATELIMIT_PUBLIC_PAGES_PERIOD', 60),
+            block=True
+        )(view)
     
     def get_queryset(self):
         """Filter active products and handle search/category filtering."""
@@ -168,6 +180,16 @@ class ProductDetailView(DetailView):
     slug_field = 'slug'
     slug_url_kwarg = 'slug'
     
+    @classmethod
+    def as_view(cls, **initkwargs):
+        """Apply rate limiting to the view."""
+        view = super().as_view(**initkwargs)
+        return rate_limit_by_ip(
+            requests=getattr(settings, 'RATELIMIT_PUBLIC_PAGES', 100),
+            period=getattr(settings, 'RATELIMIT_PUBLIC_PAGES_PERIOD', 60),
+            block=True
+        )(view)
+    
     def get_queryset(self):
         """Only show active products."""
         return Product.objects.filter(is_active=True).select_related('category')
@@ -193,11 +215,35 @@ class ProductDetailView(DetailView):
         else:
             context['on_waitlist'] = False
         
-        # Available sizes
+        # Available sizes (with stock > 0)
         context['available_sizes'] = [
             size for size, stock in product.sizes.items()
             if isinstance(stock, (int, float)) and stock > 0
         ]
+        
+        # All sizes (from size_guide if available, otherwise from sizes)
+        # This ensures we can show size selection even if stock is 0
+        if product.size_guide:
+            context['all_sizes'] = list(product.size_guide.keys())
+        elif product.sizes:
+            context['all_sizes'] = list(product.sizes.keys())
+        else:
+            context['all_sizes'] = []
+        
+        # Create a list of size info dicts for easier template access
+        # This includes size, stock, and whether it's available
+        context['size_info_list'] = []
+        for size in context['all_sizes']:
+            stock = 0
+            if product.sizes and size in product.sizes:
+                stock_value = product.sizes[size]
+                if isinstance(stock_value, (int, float)):
+                    stock = int(stock_value)
+            context['size_info_list'].append({
+                'size': size,
+                'stock': stock,
+                'available': stock > 0
+            })
         
         return context
 

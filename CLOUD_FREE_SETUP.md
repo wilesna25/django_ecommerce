@@ -32,9 +32,10 @@ This Django backend is configured to work **100% without cloud services**. All c
    - No cloud cache dependencies
 
 6. **Email** ✅
-   - SMTP (your mail server)
-   - Can use any SMTP provider
-   - No cloud email service required
+   - **Default**: SMTP backend (Django built-in)
+   - Works with any SMTP provider (Gmail, SendGrid, Mailgun, etc.)
+   - No cloud dependencies required
+   - `django-ses` package is optional (only if using AWS SES)
 
 ## 🚫 Removed Cloud Dependencies
 
@@ -42,6 +43,12 @@ This Django backend is configured to work **100% without cloud services**. All c
 - **Removed**: `google-cloud-storage` package
 - **Replaced**: Local file storage
 - **Impact**: Files now stored in `media/` directory
+
+### AWS SES (Email)
+- **Status**: Optional - `django-ses` package is commented out in requirements.txt
+- **Default**: Uses SMTP backend (no AWS dependency)
+- **Impact**: Can use any SMTP provider (Gmail, SendGrid, Mailgun, etc.)
+- **Note**: If you need AWS SES, uncomment `django-ses` in requirements.txt and configure it
 
 ## ⚠️ Optional External Services
 

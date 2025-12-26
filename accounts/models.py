@@ -103,9 +103,23 @@ class User(AbstractUser, TimeStampedModel):
         return self.role == 'admin' or self.is_staff or bool(self.staff_role)
     
     def save(self, *args, **kwargs):
-        """Override save to update last_login_at."""
+        """
+        Override save to:
+        - Set display_name if not provided
+        - Automatically set is_staff=True when role='admin'
+        """
         if not self.display_name:
             self.display_name = self.email.split('@')[0]
+        
+        # Automatically set is_staff=True when role is 'admin'
+        # This ensures consistency between role field and is_staff flag
+        if self.role == 'admin':
+            self.is_staff = True
+        elif self.role == 'customer' and not self.is_superuser:
+            # Only set is_staff=False for customers (not superusers)
+            # Superusers should keep is_staff=True even if role is customer
+            self.is_staff = False
+        
         super().save(*args, **kwargs)
 
 

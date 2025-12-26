@@ -6,6 +6,13 @@ from django import forms
 from django.core.exceptions import ValidationError
 from accounts.models import User
 
+# Financial Control forms
+try:
+    from financial_control.models import Expenditure, CapitalInvestment, CostCategory, Currency
+    FINANCIAL_CONTROL_AVAILABLE = True
+except ImportError:
+    FINANCIAL_CONTROL_AVAILABLE = False
+
 
 class AdminUserCreateForm(forms.ModelForm):
     """Form for creating admin users."""
@@ -269,4 +276,183 @@ class UserUpdateForm(forms.ModelForm):
             raise ValidationError("Staff role can only be set for admin users.")
         
         return cleaned_data
+
+
+# ============================================================================
+# Financial Control Forms
+# ============================================================================
+
+if FINANCIAL_CONTROL_AVAILABLE:
+    
+    class ExpenditureForm(forms.ModelForm):
+        """Form for creating/editing expenditures in admin panel."""
+        
+        class Meta:
+            model = Expenditure
+            fields = [
+                'description', 'category', 'amount', 'currency', 'tax_rate',
+                'expense_date', 'status', 'payment_method', 'vendor',
+                'department', 'invoice_number', 'receipt_number', 'notes'
+            ]
+            widgets = {
+                'description': forms.Textarea(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'rows': 3,
+                    'placeholder': 'Enter expenditure description...'
+                }),
+                'category': forms.Select(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500'
+                }),
+                'amount': forms.NumberInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'step': '0.01',
+                    'min': '0.01'
+                }),
+                'currency': forms.Select(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500'
+                }),
+                'tax_rate': forms.NumberInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'step': '0.01',
+                    'min': '0',
+                    'max': '100'
+                }),
+                'expense_date': forms.DateInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'type': 'date'
+                }),
+                'status': forms.Select(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500'
+                }),
+                'payment_method': forms.Select(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500'
+                }),
+                'vendor': forms.TextInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'placeholder': 'Vendor or supplier name'
+                }),
+                'department': forms.TextInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'placeholder': 'Department or cost center'
+                }),
+                'invoice_number': forms.TextInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'placeholder': 'Invoice number'
+                }),
+                'receipt_number': forms.TextInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'placeholder': 'Receipt number'
+                }),
+                'notes': forms.Textarea(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'rows': 3,
+                    'placeholder': 'Additional notes...'
+                }),
+            }
+        
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.fields['category'].queryset = CostCategory.objects.filter(is_active=True)
+            self.fields['currency'].queryset = Currency.objects.filter(is_active=True)
+            self.fields['currency'].required = True
+            if not self.instance.pk:
+                # Set default currency to base currency (COP)
+                base_currency = Currency.objects.filter(is_base=True).first()
+                if base_currency:
+                    self.fields['currency'].initial = base_currency
+    
+    class CapitalInvestmentForm(forms.ModelForm):
+        """Form for creating/editing capital investments in admin panel."""
+        
+        class Meta:
+            model = CapitalInvestment
+            fields = [
+                'name', 'description', 'category', 'initial_cost', 'currency', 'tax_rate',
+                'depreciation_method', 'useful_life_years', 'residual_value',
+                'depreciation_start_date', 'investment_date', 'status', 'vendor',
+                'department', 'notes'
+            ]
+            widgets = {
+                'name': forms.TextInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'placeholder': 'Investment name'
+                }),
+                'description': forms.Textarea(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'rows': 3,
+                    'placeholder': 'Enter investment description...'
+                }),
+                'category': forms.Select(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500'
+                }),
+                'initial_cost': forms.NumberInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'step': '0.01',
+                    'min': '0.01'
+                }),
+                'currency': forms.Select(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500'
+                }),
+                'tax_rate': forms.NumberInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'step': '0.01',
+                    'min': '0',
+                    'max': '100'
+                }),
+                'depreciation_method': forms.Select(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500'
+                }),
+                'useful_life_years': forms.NumberInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'min': '1',
+                    'max': '100'
+                }),
+                'residual_value': forms.NumberInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'step': '0.01',
+                    'min': '0'
+                }),
+                'depreciation_start_date': forms.DateInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'type': 'date'
+                }),
+                'investment_date': forms.DateInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'type': 'date'
+                }),
+                'status': forms.Select(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500'
+                }),
+                'vendor': forms.TextInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'placeholder': 'Vendor name'
+                }),
+                'department': forms.TextInput(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'placeholder': 'Department or cost center'
+                }),
+                'notes': forms.Textarea(attrs={
+                    'class': 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500',
+                    'rows': 3,
+                    'placeholder': 'Additional notes...'
+                }),
+            }
+        
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.fields['category'].queryset = CostCategory.objects.filter(is_active=True)
+            self.fields['currency'].queryset = Currency.objects.filter(is_active=True)
+            self.fields['currency'].required = True
+            if not self.instance.pk:
+                # Set default currency to base currency (COP)
+                base_currency = Currency.objects.filter(is_base=True).first()
+                if base_currency:
+                    self.fields['currency'].initial = base_currency
+else:
+    # Placeholder classes if financial_control is not available
+    class ExpenditureForm:
+        pass
+    
+    class CapitalInvestmentForm:
+        pass
 

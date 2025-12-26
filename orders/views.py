@@ -13,9 +13,16 @@ from .services import OrderService
 from .forms import CheckoutForm
 from cart.models import Cart
 from cart.views import get_or_create_cart
+from core.decorators import rate_limit_by_user
+from django.conf import settings
 
 
 @login_required
+@rate_limit_by_user(
+    requests=getattr(settings, 'RATELIMIT_CHECKOUT_ATTEMPTS', 10),
+    period=getattr(settings, 'RATELIMIT_CHECKOUT_PERIOD', 60),
+    block=True
+)
 @require_http_methods(["GET", "POST"])
 def checkout_view(request):
     """View for checkout process."""
@@ -104,7 +111,11 @@ def order_history_view(request):
 @require_http_methods(["GET"])
 def order_detail_view(request, order_id):
     """View for displaying order details."""
-    order = get_object_or_404(Order, id=order_id, user=request.user)
+    # Allow staff/admin to view any order, regular users can only view their own
+    if request.user.is_staff or request.user.is_superuser or (hasattr(request.user, 'role') and request.user.role == 'admin'):
+        order = get_object_or_404(Order, id=order_id)
+    else:
+        order = get_object_or_404(Order, id=order_id, user=request.user)
     
     # Parse order items from JSON
     order_items = []

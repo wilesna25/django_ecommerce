@@ -11,7 +11,7 @@ django-environ>=0.11.2
 # Authentication & Security
 django-allauth>=0.57.0
 bcrypt>=4.1.1
-django-ratelimit>=4.1.0
+# Rate limiting now uses Django's built-in cache (no external dependency needed)
 
 # Payment Integration
 mercadopago>=2.2.0
@@ -26,7 +26,8 @@ google-generativeai>=0.3.0  # Optional - only needed if using AI chat
 Pillow>=10.2.0  # For image processing (local)
 
 # Email
-django-ses>=3.5.0
+# Using Django's built-in SMTP backend (no external dependencies)
+# django-ses>=3.5.0  # Optional - only needed if using AWS SES instead of SMTP
 
 # Utilities
 python-dateutil>=2.8.2
